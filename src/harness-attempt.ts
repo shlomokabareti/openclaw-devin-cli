@@ -34,7 +34,7 @@ import {
 } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { randomUUID } from "node:crypto";
 import {
-  ACP_MODES,
+  normalizeDevinSessionMode,
   AcpRequestError,
   acpText,
   DevinAcpProcess,
@@ -85,7 +85,7 @@ export type DevinAttemptDeps = {
   /** Resolves the `devin --model` id for the requested OpenClaw model + thinking level. */
   resolveModel: (input: AgentHarnessAttemptParamsV2) => string | undefined;
   /** Devin CLI permission mode (`smart`, `dangerous`, `accept-edits`, `auto`). */
-  resolvePermissionMode: (input: AgentHarnessAttemptParamsV2) => string;
+  resolveSessionMode: (input: AgentHarnessAttemptParamsV2) => string;
   logger?: { warn?: (message: string) => void };
 };
 
@@ -690,9 +690,10 @@ export async function runDevinAttempt(
     const stored = deps.bindings.get(input.sessionId);
     const binding = stored?.cwd === input.workspaceDir ? stored : undefined;
     const model = deps.resolveModel(input);
-    const permissionMode = deps.resolvePermissionMode(input);
-    const acpMode = ACP_MODES[permissionMode] ?? permissionMode;
-    const allowPermissions = acpMode !== "ask";
+    const permissionMode = deps.resolveSessionMode(input);
+    const acpMode = normalizeDevinSessionMode(permissionMode);
+    const readOnlyMode = acpMode === "ask" || acpMode === "plan";
+    const allowPermissions = !readOnlyMode;
 
     await recorder.persistApproved({ expectedSessionId: input.sessionId });
     assertActive();
@@ -767,7 +768,7 @@ export async function runDevinAttempt(
           const option = pickPermissionOption(request.options, true);
           if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
         }
-        if (id && !allowPermissions) {
+        if (id && readOnlyMode) {
           const tool = tools.get(id);
           if (tool) tool.denied = true;
           releaseToolCallId(id);

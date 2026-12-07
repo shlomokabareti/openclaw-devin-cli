@@ -29,8 +29,9 @@ Per turn the harness (`src/harness-attempt.ts`):
 1. Persists the user turn, spawns `devin acp --model <id>`, sends
    `initialize` (as client `devin-cli`, with `DEVIN_PREFER_EXEC_TOOL=true`),
    then `session/load` for the Devin session bound to this OpenClaw session,
-   or `session/new` for a new one (`session/set_mode`: `dangerous`→`bypass`,
-   `smart`→`smart`, `accept-edits`→`accept-edits`, `auto`→`ask`). Devin ignores
+   or `session/new` for a new one. `sessionMode` uses Devin's current ACP ids
+   (`normal`, `accept-edits`, `smart`, `ask`, `plan`, `bypass`); legacy
+   `permissionMode` aliases map `auto`→`ask` and `dangerous`→`bypass`. Devin ignores
    `--model` on `session/load` and silently runs its default (SWE-2, 262k) for
    an id it doesn't know, so the harness sets the selected model with
    `session/set_config_option` on every turn and checks the model Devin
@@ -121,7 +122,8 @@ openclaw plugins enable devin-cli --accept-capabilities
         "config": {
           // "command": "devin",            // binary name or absolute path
           // "tools": "openclaw",           // openclaw | both | devin (see "OpenClaw tools")
-          // "permissionMode": "smart",     // auto | accept-edits | smart | dangerous
+          // "sessionMode": "smart",         // normal | accept-edits | smart | ask | plan | bypass
+          // "permissionMode": "smart",      // legacy alias; auto=ask, dangerous=bypass
           // "modelAliases": { "max": "swe-2-max" } // custom short ids -> devin --model ids
           // "autoReasoningFamilies": true, // one model per family; thinking level picks the variant
           // "reasoningFamilies": { ... }   // explicit family -> level -> variant maps (see below)
@@ -133,12 +135,14 @@ openclaw plugins enable devin-cli --accept-capabilities
 }
 ```
 
-`permissionMode` maps to a Devin ACP session mode (see above). When unset, the
-plugin mirrors OpenClaw's own exec policy: a `full` exec mode grants Devin
-`dangerous` (bypass all approvals); anything else defaults to `smart`, which
-auto-runs actions a fast model judges safe. Permission prompts Devin still
-raises are auto-approved by the harness, except in `auto` (ACP `ask`, read-only),
-where they are rejected.
+`sessionMode` uses Devin's current ACP mode ids. When unset, the plugin mirrors
+OpenClaw's own exec policy: a `full` exec mode grants Devin `bypass`; anything
+else defaults to `smart`, which auto-runs actions a fast model judges safe.
+`ask` and `plan` are read-only modes. Permission prompts Devin still raises are
+currently auto-approved by the harness in write modes and rejected in read-only
+modes; bridging those prompts into OpenClaw approval UX is remaining work.
+`autonomous` is deliberately not exposed because it requires Devin sandbox
+support that this harness does not yet configure.
 
 After a turn finishes, its `devin acp` process stays up for `keepAliveSeconds`
 (default 120). If the next turn in that session has the same workspace, tools

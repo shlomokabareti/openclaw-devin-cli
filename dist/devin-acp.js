@@ -21,13 +21,15 @@ const DEVIN_CLIENT_META = {
     "cognition.ai/workspaceDirCommands": true,
     "cognition.ai/permissionPrompts": true,
 };
-/** Devin CLI `--permission-mode` values -> ACP session mode ids. */
+/** Legacy plugin permission-mode aliases -> current ACP session mode ids. */
 export const ACP_MODES = {
-    dangerous: "bypass",
-    smart: "smart",
-    "accept-edits": "accept-edits",
     auto: "ask",
+    dangerous: "bypass",
 };
+/** Normalize a configured mode while leaving current Devin ACP ids untouched. */
+export function normalizeDevinSessionMode(mode) {
+    return ACP_MODES[mode] ?? mode;
+}
 export class AcpRequestError extends Error {
     code;
     constructor(message, code) {

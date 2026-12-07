@@ -49,8 +49,10 @@ type DevinCliPluginConfig = {
   command?: string;
   /** Tools Devin gets: OpenClaw's over MCP (default), both, or Devin's own. */
   tools?: DevinToolSurface;
-  /** Devin CLI --permission-mode override. */
-  permissionMode?: "auto" | "accept-edits" | "smart" | "dangerous";
+  /** Current Devin ACP session mode override. */
+  sessionMode?: "normal" | "accept-edits" | "smart" | "ask" | "plan" | "bypass";
+  /** Legacy alias for `sessionMode`; `auto` means `ask` and `dangerous` means `bypass`. */
+  permissionMode?: "auto" | "accept-edits" | "smart" | "dangerous" | "normal" | "ask" | "plan" | "bypass";
   /** Extra/override OpenClaw model ids -> `devin --model` ids. */
   modelAliases?: Record<string, string>;
   /** Derive reasoning families from `devin models list` (default true). */
@@ -70,9 +72,9 @@ function keepAliveMs(config: OpenClawConfig | undefined): number | undefined {
   return typeof seconds === "number" && seconds >= 0 ? seconds * 1000 : undefined;
 }
 
-/** Full-exec OpenClaw runs get Devin's "approve everything" mode; other runs
- * default to `smart`, which auto-runs actions a fast model judges safe. */
-function resolvePermissionMode(config: OpenClawConfig | undefined, agentId?: string): string {
+/** Full-exec OpenClaw runs get Devin's bypass mode; other runs default to
+ * `smart`, which auto-runs actions a fast model judges safe. */
+function resolveSessionMode(config: OpenClawConfig | undefined, agentId?: string): string {
   const agentExec = agentId ? resolveAgentConfig(config ?? {}, agentId)?.tools?.exec : undefined;
   const exec = agentExec ?? config?.tools?.exec;
   const execFull =
@@ -81,7 +83,8 @@ function resolvePermissionMode(config: OpenClawConfig | undefined, agentId?: str
       security: exec?.security ?? "full",
       ask: exec?.ask ?? "off",
     }).mode === "full";
-  return pluginConfig(config).permissionMode ?? (execFull ? "dangerous" : "smart");
+  const plugin = pluginConfig(config);
+  return plugin.sessionMode ?? plugin.permissionMode ?? (execFull ? "bypass" : "smart");
 }
 
 function findFamily(config: OpenClawConfig | undefined, modelId: string) {
@@ -208,7 +211,7 @@ export default definePluginEntry({
         stateDir: () => api.runtime.state.resolveStateDir(),
         command: () => devinCommand({ config: api.config }),
         resolveModel: resolveDevinModel,
-        resolvePermissionMode: (input) => resolvePermissionMode(input.config, input.agentId),
+        resolveSessionMode: (input) => resolveSessionMode(input.config, input.agentId),
         resolveToolSurface: (input) => pluginConfig(input.config).tools ?? "openclaw",
         resolveIsolatedModel: (input) =>
           resolveDevinModel({ config: input.config, modelId: input.modelId, thinkLevel: input.thinkLevel }),

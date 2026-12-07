@@ -81,10 +81,15 @@
         "enum": ["openclaw", "both", "devin"],
         "description": "Tools Devin can use. 'openclaw' (default): OpenClaw's tools over MCP with Devin's built-in tools disabled. 'both': Devin's built-in tools plus OpenClaw tools that don't duplicate them. 'devin': Devin's built-in tools only."
       },
+      "sessionMode": {
+        "type": "string",
+        "enum": ["normal", "accept-edits", "smart", "ask", "plan", "bypass"],
+        "description": "Devin ACP session mode. Default: 'smart'; 'bypass' when OpenClaw exec policy is full. 'ask' and 'plan' are read-only agent modes; autonomous requires unsupported sandbox configuration."
+      },
       "permissionMode": {
         "type": "string",
-        "enum": ["auto", "accept-edits", "smart", "dangerous"],
-        "description": "Devin permission mode for ACP sessions. Default: 'smart'; 'dangerous' when OpenClaw exec policy is full."
+        "enum": ["auto", "accept-edits", "smart", "dangerous", "normal", "ask", "plan", "bypass"],
+        "description": "Legacy alias for sessionMode. 'auto' maps to 'ask'; 'dangerous' maps to 'bypass'. Prefer sessionMode."
       },
       "modelAliases": {
         "type": "object",

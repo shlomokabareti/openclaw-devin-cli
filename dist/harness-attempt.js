@@ -10,7 +10,7 @@ import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
 import { resolveStorePath } from "openclaw/plugin-sdk/session-store-runtime";
 import { appendSessionTranscriptMessageByIdentityStrict, appendSessionTranscriptMessagesByIdentity, publishSessionTranscriptUpdateByIdentity, } from "openclaw/plugin-sdk/session-transcript-runtime";
 import { randomUUID } from "node:crypto";
-import { ACP_MODES, AcpRequestError, acpText, DevinAcpProcess, pickPermissionOption, } from "./devin-acp.js";
+import { normalizeDevinSessionMode, AcpRequestError, acpText, DevinAcpProcess, pickPermissionOption, } from "./devin-acp.js";
 import { writeOpenClawOnlyDevinConfig } from "./devin-config.js";
 import { runDevinElicitation } from "./devin-elicitation.js";
 import { resolveForwardedMcpServers } from "./forwarded-mcp-servers.js";
@@ -564,9 +564,10 @@ export async function runDevinAttempt(input, deps) {
         const stored = deps.bindings.get(input.sessionId);
         const binding = stored?.cwd === input.workspaceDir ? stored : undefined;
         const model = deps.resolveModel(input);
-        const permissionMode = deps.resolvePermissionMode(input);
-        const acpMode = ACP_MODES[permissionMode] ?? permissionMode;
-        const allowPermissions = acpMode !== "ask";
+        const permissionMode = deps.resolveSessionMode(input);
+        const acpMode = normalizeDevinSessionMode(permissionMode);
+        const readOnlyMode = acpMode === "ask" || acpMode === "plan";
+        const allowPermissions = !readOnlyMode;
         await recorder.persistApproved({ expectedSessionId: input.sessionId });
         assertActive();
         const admission = recorder.getAdmissionReceipt();
@@ -644,7 +645,7 @@ export async function runDevinAttempt(input, deps) {
                     if (option)
                         return { outcome: { outcome: "selected", optionId: option.optionId } };
                 }
-                if (id && !allowPermissions) {
+                if (id && readOnlyMode) {
                     const tool = tools.get(id);
                     if (tool)
                         tool.denied = true;

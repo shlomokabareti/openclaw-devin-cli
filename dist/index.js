@@ -22,9 +22,9 @@ function keepAliveMs(config) {
     const seconds = pluginConfig(config).keepAliveSeconds;
     return typeof seconds === "number" && seconds >= 0 ? seconds * 1000 : undefined;
 }
-/** Full-exec OpenClaw runs get Devin's "approve everything" mode; other runs
- * default to `smart`, which auto-runs actions a fast model judges safe. */
-function resolvePermissionMode(config, agentId) {
+/** Full-exec OpenClaw runs get Devin's bypass mode; other runs default to
+ * `smart`, which auto-runs actions a fast model judges safe. */
+function resolveSessionMode(config, agentId) {
     const agentExec = agentId ? resolveAgentConfig(config ?? {}, agentId)?.tools?.exec : undefined;
     const exec = agentExec ?? config?.tools?.exec;
     const execFull = resolveExecModePolicy({
@@ -32,7 +32,8 @@ function resolvePermissionMode(config, agentId) {
         security: exec?.security ?? "full",
         ask: exec?.ask ?? "off",
     }).mode === "full";
-    return pluginConfig(config).permissionMode ?? (execFull ? "dangerous" : "smart");
+    const plugin = pluginConfig(config);
+    return plugin.sessionMode ?? plugin.permissionMode ?? (execFull ? "bypass" : "smart");
 }
 function findFamily(config, modelId) {
     const catalog = loadDevinCatalogSync(devinCommand({ config }));
@@ -153,7 +154,7 @@ export default definePluginEntry({
             stateDir: () => api.runtime.state.resolveStateDir(),
             command: () => devinCommand({ config: api.config }),
             resolveModel: resolveDevinModel,
-            resolvePermissionMode: (input) => resolvePermissionMode(input.config, input.agentId),
+            resolveSessionMode: (input) => resolveSessionMode(input.config, input.agentId),
             resolveToolSurface: (input) => pluginConfig(input.config).tools ?? "openclaw",
             resolveIsolatedModel: (input) => resolveDevinModel({ config: input.config, modelId: input.modelId, thinkLevel: input.thinkLevel }),
             keepAliveMs: () => keepAliveMs(api.config),

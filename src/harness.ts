@@ -39,7 +39,7 @@ export function createDevinHarness(params: {
   stateDir: () => string;
   command: () => string;
   resolveModel: DevinAttemptDeps["resolveModel"];
-  resolvePermissionMode: DevinAttemptDeps["resolvePermissionMode"];
+  resolveSessionMode: DevinAttemptDeps["resolveSessionMode"];
   resolveToolSurface: (input: Parameters<DevinAttemptDeps["resolveModel"]>[0]) => DevinToolSurface;
   resolveIsolatedModel: (input: IsolatedCompletionParams) => string;
   /** How long a finished turn's `devin acp` stays up for the next turn (ms, 0 = off). */
@@ -87,7 +87,7 @@ export function createDevinHarness(params: {
         warm,
         generationSignal: generation.signal,
         resolveModel: params.resolveModel,
-        resolvePermissionMode: params.resolvePermissionMode,
+        resolveSessionMode: params.resolveSessionMode,
         logger: params.logger,
       });
     },
