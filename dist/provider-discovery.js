@@ -10,7 +10,6 @@ import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-run
 import { deriveReasoningFamilies, mergeConfiguredFamilies, devinCatalogCacheFingerprint, parseDevinCatalog, rememberDevinCatalog, } from "./reasoning-families.js";
 import { readDevinCredentialsSync } from "./devin-quota.js";
 const BACKEND_ID = "devin-cli";
-export const INERT_TRANSPORT = { api: "openai-responses", baseUrl: "http://127.0.0.1:9/" };
 function rawPluginConfig(config) {
     return (resolvePluginConfigObject(config, BACKEND_ID) ?? {});
 }

@@ -21,7 +21,6 @@ import type { DevinToolSurface } from "./harness-attempt.js";
 import {
   devinCommand,
   reasoningFamiliesFor,
-  INERT_TRANSPORT,
   resolveDevinCliSyntheticAuth,
 } from "./provider-discovery.js";
 import {
@@ -41,6 +40,13 @@ import {
 type ProviderPlugin = Parameters<OpenClawPluginApi["registerProvider"]>[0];
 
 const PROVIDER_ID = "devin-cli";
+// OpenClaw 2026.12's dynamic-model contract still requires a host transport
+// shape. Keep that legacy shim confined to explicit dynamic resolution; catalog
+// inventory is harness-native and carries no api/baseUrl.
+const LEGACY_DYNAMIC_MODEL_TRANSPORT = {
+  api: "openai-responses",
+  baseUrl: "http://127.0.0.1:9/",
+} as const;
 
 type DevinCliPluginConfig = {
   /** devin binary name or absolute path (default "devin" on PATH). */
@@ -175,10 +181,10 @@ function buildDevinCliProvider(config: OpenClawConfig | undefined): ProviderPlug
         id: modelId,
         name: variant?.label ?? modelId,
         provider: PROVIDER_ID,
-        // api/baseUrl are inert: the devin-cli harness executes these models
-        // natively through `devin acp`, never over HTTP transport.
-        api: INERT_TRANSPORT.api,
-        baseUrl: INERT_TRANSPORT.baseUrl,
+        // Inert host-transport shape required by the legacy dynamic-model contract;
+        // the devin-cli harness executes these models natively through `devin acp`.
+        api: LEGACY_DYNAMIC_MODEL_TRANSPORT.api,
+        baseUrl: LEGACY_DYNAMIC_MODEL_TRANSPORT.baseUrl,
         reasoning: Boolean(match),
         input: ["text", "image"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

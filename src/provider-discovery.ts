@@ -21,8 +21,6 @@ import { readDevinCredentialsSync } from "./devin-quota.js";
 
 const BACKEND_ID = "devin-cli";
 
-export const INERT_TRANSPORT = { api: "openai-responses", baseUrl: "http://127.0.0.1:9/" } as const;
-
 export type ProviderCatalogContext = {
   config?: unknown;
   env?: NodeJS.ProcessEnv;
