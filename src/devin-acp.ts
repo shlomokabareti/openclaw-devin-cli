@@ -62,6 +62,24 @@ export type AcpPermissionOutcome =
   | { outcome: { outcome: "selected"; optionId: string } }
   | { outcome: { outcome: "cancelled" } };
 
+/** Standard ACP `elicitation/create` request/response wire boundary. */
+export type AcpElicitationRequest = {
+  mode?: unknown;
+  message?: unknown;
+  sessionId?: unknown;
+  requestId?: unknown;
+  toolCallId?: unknown;
+  url?: unknown;
+  elicitationId?: unknown;
+  requestedSchema?: unknown;
+  [key: string]: unknown;
+};
+
+export type AcpElicitationResponse =
+  | { action: "accept"; content?: Record<string, string | number | boolean | string[]>; _meta?: Record<string, unknown> }
+  | { action: "decline"; _meta?: Record<string, unknown> }
+  | { action: "cancel"; _meta?: Record<string, unknown> };
+
 export type AcpPromptResult = {
   stopReason?: string;
   usage?: {
@@ -127,6 +145,7 @@ export const ACP_COMPACTION_METHOD = "_cognition.ai/compaction";
 export type DevinAcpHandlers = {
   onUpdate: (sessionId: string, update: AcpSessionUpdate) => void;
   onPermission: (request: AcpPermissionRequest) => Promise<AcpPermissionOutcome>;
+  onElicitation?: (request: AcpElicitationRequest) => Promise<AcpElicitationResponse>;
   onCompaction?: (event: AcpCompactionEvent) => void;
 };
 
@@ -288,6 +307,10 @@ export class DevinAcpProcess {
     if (method === "session/request_permission") {
       return await this.handlers.onPermission(params as AcpPermissionRequest);
     }
+    if (method === "elicitation/create") {
+      if (!this.handlers.onElicitation) return { action: "cancel" };
+      return await this.handlers.onElicitation((params ?? {}) as AcpElicitationRequest);
+    }
     if (method === ACP_COMPACTION_METHOD) {
       this.handlers.onCompaction?.((params ?? {}) as AcpCompactionEvent);
       return {};
@@ -317,6 +340,7 @@ export class DevinAcpProcess {
         fs: { readTextFile: false, writeTextFile: false },
         terminal: false,
         auth: { terminal: false },
+        elicitation: { form: {}, url: {} },
         _meta: DEVIN_CLIENT_META,
       },
       clientInfo: { name: "devin-cli", version: DEVIN_CLIENT_VERSION },

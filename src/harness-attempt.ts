@@ -46,6 +46,7 @@ import {
   type DevinAcpHandlers,
 } from "./devin-acp.js";
 import { writeOpenClawOnlyDevinConfig } from "./devin-config.js";
+import { runDevinElicitation } from "./devin-elicitation.js";
 import { resolveForwardedMcpServers } from "./forwarded-mcp-servers.js";
 import { closeWarmSession, type WarmDevinSessions } from "./warm-sessions.js";
 import { DevinUsageTracker, type DevinUsageRecord } from "./devin-usage.js";
@@ -749,6 +750,16 @@ export async function runDevinAttempt(
             break;
         }
       },
+      onElicitation: async (request) =>
+        await runDevinElicitation({
+          request,
+          attempt: input,
+          sessionKey,
+          agentId,
+          signal,
+          assertActive,
+          ...(devinSessionId ? { devinSessionId } : {}),
+        }),
       onPermission: async (request) => {
         input.hostCapabilities.assertActive();
         const id = request.toolCall?.toolCallId;

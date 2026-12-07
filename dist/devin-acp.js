@@ -194,6 +194,11 @@ export class DevinAcpProcess {
         if (method === "session/request_permission") {
             return await this.handlers.onPermission(params);
         }
+        if (method === "elicitation/create") {
+            if (!this.handlers.onElicitation)
+                return { action: "cancel" };
+            return await this.handlers.onElicitation((params ?? {}));
+        }
         if (method === ACP_COMPACTION_METHOD) {
             this.handlers.onCompaction?.((params ?? {}));
             return {};
@@ -220,6 +225,7 @@ export class DevinAcpProcess {
                 fs: { readTextFile: false, writeTextFile: false },
                 terminal: false,
                 auth: { terminal: false },
+                elicitation: { form: {}, url: {} },
                 _meta: DEVIN_CLIENT_META,
             },
             clientInfo: { name: "devin-cli", version: DEVIN_CLIENT_VERSION },

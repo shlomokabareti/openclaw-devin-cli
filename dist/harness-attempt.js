@@ -12,6 +12,7 @@ import { appendSessionTranscriptMessageByIdentityStrict, appendSessionTranscript
 import { randomUUID } from "node:crypto";
 import { ACP_MODES, AcpRequestError, acpText, DevinAcpProcess, pickPermissionOption, } from "./devin-acp.js";
 import { writeOpenClawOnlyDevinConfig } from "./devin-config.js";
+import { runDevinElicitation } from "./devin-elicitation.js";
 import { resolveForwardedMcpServers } from "./forwarded-mcp-servers.js";
 import { closeWarmSession } from "./warm-sessions.js";
 import { DevinUsageTracker } from "./devin-usage.js";
@@ -626,6 +627,15 @@ export async function runDevinAttempt(input, deps) {
                         break;
                 }
             },
+            onElicitation: async (request) => await runDevinElicitation({
+                request,
+                attempt: input,
+                sessionKey,
+                agentId,
+                signal,
+                assertActive,
+                ...(devinSessionId ? { devinSessionId } : {}),
+            }),
             onPermission: async (request) => {
                 input.hostCapabilities.assertActive();
                 const id = request.toolCall?.toolCallId;
