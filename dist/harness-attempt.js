@@ -717,10 +717,12 @@ export async function runDevinAttempt(input, deps) {
         warmModel = modelState;
         assertActive();
         usage = new DevinUsageTracker(resumed ? binding?.contextTokens : undefined);
+        const activeModel = modelState?.current;
         deps.bindings.set(input.sessionId, {
             devinSessionId,
             cwd,
             sessionKey,
+            ...(activeModel ? { model: activeModel } : {}),
             ...(resumed && binding?.contextTokens !== undefined ? { contextTokens: binding.contextTokens } : {}),
             updatedAt: Date.now(),
         });
@@ -850,6 +852,7 @@ export async function runDevinAttempt(input, deps) {
                 devinSessionId,
                 cwd,
                 sessionKey,
+                ...(activeModel ? { model: activeModel } : {}),
                 contextTokens: usage.contextTokens,
                 updatedAt: Date.now(),
             });

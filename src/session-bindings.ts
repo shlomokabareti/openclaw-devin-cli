@@ -9,6 +9,8 @@ export type DevinSessionBinding = {
   devinSessionId: string;
   cwd: string;
   sessionKey?: string;
+  /** Exact Devin model the harness last established for this native session. */
+  model?: string;
   /** Devin's active context size after the last completed turn. */
   contextTokens?: number;
   updatedAt: number;

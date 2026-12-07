@@ -58,6 +58,7 @@ export function createDevinHarness(params: {
   logger?: DevinAttemptDeps["logger"];
 }): AgentHarnessV2 {
   const generation = new AbortController();
+  let disposed = false;
   let bindings: DevinSessionBindings | undefined;
   const store = () => (bindings ??= new DevinSessionBindings(params.stateDir()));
   const warm = new WarmDevinSessions(() => params.keepAliveMs?.() ?? DEFAULT_KEEP_ALIVE_MS);
@@ -89,6 +90,28 @@ export function createDevinHarness(params: {
     },
     loadModelCatalog: (input) =>
       loadDevinNativeModelCatalog({ providerId: params.providerId, runtimeId: HARNESS_ID, input }),
+    resolveSessionRuntimeOwnershipAsync: async (input) => {
+      input.assertCurrent();
+      if (disposed) throw new Error("Devin agent harness is disposed");
+      const bindings = store();
+      let binding = bindings.get(input.sessionId);
+      if (!binding) {
+        const previousSessionId = await input.readPreviousSessionId();
+        input.assertCurrent();
+        if (previousSessionId) binding = bindings.get(previousSessionId);
+      }
+      input.assertCurrent();
+      if (disposed) throw new Error("Devin agent harness is disposed");
+      if (!binding) return undefined;
+      if (input.sessionKey && binding.sessionKey && binding.sessionKey !== input.sessionKey) return undefined;
+      return {
+        model: "native",
+        auth: "native",
+        ...(binding.model
+          ? { modelRef: { provider: params.providerId, model: binding.model } }
+          : {}),
+      };
+    },
     verifySetup: async (input) => {
       if (input.provider.toLowerCase() !== params.providerId) {
         throw new Error(`Devin CLI cannot verify ${input.provider} setup`);
@@ -158,6 +181,7 @@ export function createDevinHarness(params: {
     // lookups that resolve through the runtime instead of the provider.
     fetchUsageSnapshot: fetchDevinUsageForContext,
     dispose: async () => {
+      disposed = true;
       generation.abort();
       await warm.closeAll();
     },
