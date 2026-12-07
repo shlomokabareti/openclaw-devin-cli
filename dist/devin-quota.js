@@ -39,6 +39,14 @@ export function parseDevinCredentials(source) {
     const apiServerUrl = (tomlString(source, "api_server_url") ?? DEFAULT_API_SERVER_URL).replace(/\/+$/, "");
     return { apiKey, apiServerUrl };
 }
+export function readDevinCredentialsSync(env = process.env) {
+    try {
+        return parseDevinCredentials(readFileSync(devinCredentialsPath(env), "utf8"));
+    }
+    catch {
+        return undefined;
+    }
+}
 export async function readDevinCredentials(env = process.env) {
     const source = await readFile(devinCredentialsPath(env), "utf8").catch(() => undefined);
     return source ? parseDevinCredentials(source) : undefined;

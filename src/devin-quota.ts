@@ -54,6 +54,14 @@ export function parseDevinCredentials(source: string): DevinCredentials | undefi
   return { apiKey, apiServerUrl };
 }
 
+export function readDevinCredentialsSync(env: Env = process.env): DevinCredentials | undefined {
+  try {
+    return parseDevinCredentials(readFileSync(devinCredentialsPath(env), "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
 export async function readDevinCredentials(
   env: Env = process.env,
 ): Promise<DevinCredentials | undefined> {

@@ -12,9 +12,11 @@
 import { execFile } from "node:child_process";
 import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-runtime";
 import { deriveReasoningFamilies, mergeConfiguredFamilies, parseDevinCatalog, rememberDevinCatalog, } from "./reasoning-families.js";
+import { readDevinCredentialsSync } from "./devin-quota.js";
 const BACKEND_ID = "devin-cli";
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const DEFAULT_MAX_TOKENS = 128_000;
+export const INERT_TRANSPORT = { api: "openai-responses", baseUrl: "http://127.0.0.1:9/" };
 /** Offline seed so `devin-cli` is visible in model pickers before auth.
  * Every id is a value `devin --model` accepts natively. */
 const STATIC_MODELS = [
@@ -29,7 +31,7 @@ const STATIC_MODELS = [
     })),
 ];
 export function staticProvider() {
-    return { baseUrl: "", defaultModel: "adaptive", models: STATIC_MODELS };
+    return { ...INERT_TRANSPORT, defaultModel: "adaptive", models: STATIC_MODELS };
 }
 function rawPluginConfig(config) {
     return (resolvePluginConfigObject(config, BACKEND_ID) ?? {});
@@ -116,7 +118,7 @@ export async function devinCliCatalog(ctx) {
         if (models.length > 0) {
             return {
                 providers: {
-                    [BACKEND_ID]: { baseUrl: "", defaultModel: "adaptive", models },
+                    [BACKEND_ID]: { ...INERT_TRANSPORT, defaultModel: "adaptive", models },
                 },
             };
         }
@@ -126,11 +128,22 @@ export async function devinCliCatalog(ctx) {
     }
     return { providers: { [BACKEND_ID]: staticProvider() } };
 }
+export function resolveDevinCliSyntheticAuth({ provider, env = process.env, }) {
+    if (provider?.toLowerCase() !== BACKEND_ID || !readDevinCredentialsSync(env)) {
+        return undefined;
+    }
+    return {
+        apiKey: "openclaw:devin-cli-native-auth",
+        source: "Devin CLI native auth",
+        mode: "oauth",
+    };
+}
 const devinCliProviderDiscovery = {
     id: BACKEND_ID,
     label: "Devin CLI",
     docsPath: "https://github.com/spacedouut/openclaw-devin-cli",
     auth: [],
+    resolveSyntheticAuth: resolveDevinCliSyntheticAuth,
     staticCatalog: {
         order: "simple",
         run: async () => ({ providers: { [BACKEND_ID]: staticProvider() } }),

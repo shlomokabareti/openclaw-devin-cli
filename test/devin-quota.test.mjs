@@ -5,6 +5,7 @@ import {
   fetchDevinUsageSnapshot,
   parseDevinCredentials,
   parseDevinUserStatus,
+  readDevinCredentialsSync,
 } from "../dist/devin-quota.js";
 
 const userStatus = {
@@ -41,6 +42,20 @@ test("parses Devin credentials.toml", () => {
     apiServerUrl: "https://server.codeium.com",
   });
   assert.equal(parseDevinCredentials('api_server_url = "https://x"\n'), undefined);
+});
+
+test("reads Devin credentials synchronously without exposing the key to callers that only need evidence", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dataHome = mkdtempSync(join(tmpdir(), "devin-cli-credentials-"));
+  mkdirSync(join(dataHome, "devin"), { recursive: true });
+  writeFileSync(join(dataHome, "devin", "credentials.toml"), 'api_key = "sk-sync"\n');
+  assert.deepEqual(readDevinCredentialsSync({ XDG_DATA_HOME: dataHome }), {
+    apiKey: "sk-sync",
+    apiServerUrl: "https://server.codeium.com",
+  });
+  assert.equal(readDevinCredentialsSync({ XDG_DATA_HOME: join(dataHome, "missing") }), undefined);
 });
 
 test("maps quota windows, plan, email and overage balance", () => {

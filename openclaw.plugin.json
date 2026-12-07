@@ -24,6 +24,8 @@
   "modelCatalog": {
     "providers": {
       "devin-cli": {
+        "api": "openai-responses",
+        "baseUrl": "http://127.0.0.1:9/",
         "defaultModel": "adaptive",
         "defaultUtilityModel": "swe-2",
         "models": [

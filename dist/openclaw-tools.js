@@ -78,8 +78,6 @@ export function buildOpenClawTools(input, options) {
         requireExplicitMessageTarget: input.requireExplicitMessageTarget ?? isSubagentSessionKey(liveSessionKey),
         disableMessageTool: input.disableMessageTool,
         forceMessageTool: input.forceMessageTool,
-        enableHeartbeatTool: input.enableHeartbeatTool,
-        forceHeartbeatTool: input.forceHeartbeatTool,
         authProfileStore: input.toolAuthProfileStore ?? input.authProfileStore,
         onToolOutcome: input.onToolOutcome,
         isTurnTainted: input.isTurnTainted,

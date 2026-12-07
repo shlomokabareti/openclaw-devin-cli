@@ -6,7 +6,6 @@
  * `devin-cli` harness claims those routes and drives `devin acp` directly,
  * mirroring each text run, tool call and tool result into the transcript.
  */
-import { execFile } from "node:child_process";
 import {
   definePluginEntry,
   type OpenClawConfig,
@@ -24,6 +23,8 @@ import {
   devinCommand,
   reasoningFamiliesFor,
   staticProvider,
+  INERT_TRANSPORT,
+  resolveDevinCliSyntheticAuth,
 } from "./provider-discovery.js";
 import {
   familyDefaultLevel,
@@ -133,26 +134,10 @@ function buildDevinCliProvider(config: OpenClawConfig | undefined): ProviderPlug
       order: "simple",
       run: devinCliCatalog,
     },
-    // Devin CLI owns its own login (devin auth login); surface it as the
-    // provider's credential so runs don't demand a models.providers API key.
-    prepareSyntheticAuth: async ({ provider, env = process.env, signal }) => {
-      if (provider?.toLowerCase() !== PROVIDER_ID) {
-        return undefined;
-      }
-      signal?.throwIfAborted();
-      const stdout = await new Promise<string>((resolve, reject) => {
-        execFile(
-          devinCommand({ env }),
-          ["auth", "status"],
-          { timeout: 15_000, env: { ...env, CI: "1", NO_COLOR: "1" }, signal },
-          (error, out) => (error ? reject(error) : resolve(out)),
-        );
-      }).catch(() => "");
-      signal?.throwIfAborted();
-      return stdout.includes("Logged in")
-        ? { apiKey: "openclaw:devin-cli-native-auth", source: "Devin CLI native auth", mode: "oauth" as const }
-        : undefined;
-    },
+    // Devin CLI owns its own login (devin auth login); surface local credential
+    // evidence synchronously so OpenClaw's prepared model catalog does not depend
+    // on legacy async synthetic-auth preparation.
+    resolveSyntheticAuth: resolveDevinCliSyntheticAuth,
     // `/usage`: the manifest's authEvidence gates on Devin's credentials file;
     // the key in it authenticates the same quota call Devin's own `/usage` makes.
     resolveUsageAuth: async ({ provider, env }) => {
@@ -197,8 +182,8 @@ function buildDevinCliProvider(config: OpenClawConfig | undefined): ProviderPlug
         provider: PROVIDER_ID,
         // api/baseUrl are inert: the devin-cli harness executes these models
         // natively through `devin acp`, never over HTTP transport.
-        api: "openai-responses",
-        baseUrl: "",
+        api: INERT_TRANSPORT.api,
+        baseUrl: INERT_TRANSPORT.baseUrl,
         reasoning: Boolean(match),
         input: ["text", "image"],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

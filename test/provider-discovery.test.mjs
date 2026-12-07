@@ -10,6 +10,12 @@ test("static seed carries no invented context window", () => {
   }
 });
 
+test("catalog providers carry an inert transport for registry validation", () => {
+  const provider = staticProvider();
+  assert.equal(provider.api, "openai-responses");
+  assert.equal(provider.baseUrl, "http://127.0.0.1:9/");
+});
+
 test("catalog falls back to the seed without a context window when devin is unavailable", async () => {
   const result = await devinCliCatalog({
     config: { plugins: { entries: { "devin-cli": { config: { command: "/nonexistent/devin-cli-test" } } } } },
