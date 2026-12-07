@@ -144,6 +144,12 @@ modes; bridging those prompts into OpenClaw approval UX is remaining work.
 `autonomous` is deliberately not exposed because it requires Devin sandbox
 support that this harness does not yet configure.
 
+The harness also implements OpenClaw's native `loadModelCatalog` inventory. Those
+picker rows are owned by the `devin-cli` runtime and deliberately omit the provider
+registry's inert HTTP transport; configured reasoning families carry their offered
+thinking levels directly on the native row. The legacy provider catalog remains
+during the migration so older OpenClaw model resolution paths keep working.
+
 The model catalog cache is fingerprinted by the resolved Devin executable/version,
 credential identity, API server, and Devin organization config. Fingerprints contain
 hashes only; API keys and organization ids are never written to the cache. Changing

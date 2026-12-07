@@ -151,7 +151,8 @@ function modelsFromCatalog(config: unknown, catalog: DevinModelFamily[]): Catalo
   return models;
 }
 
-export async function listDevinModels(ctx: ProviderCatalogContext): Promise<CatalogModel[]> {
+/** Live raw Devin catalog, with the persistent cache fingerprinted before it is written. */
+export async function loadDevinModelCatalog(ctx: ProviderCatalogContext): Promise<DevinModelFamily[]> {
   const env = ctx.env ?? process.env;
   const command = devinCommand(ctx);
   const fingerprint = devinCatalogCacheFingerprint(command, env);
@@ -170,7 +171,11 @@ export async function listDevinModels(ctx: ProviderCatalogContext): Promise<Cata
   });
   const catalog = parseDevinCatalog(output);
   rememberDevinCatalog(catalog, fingerprint, env);
-  return modelsFromCatalog(ctx.config, catalog);
+  return catalog;
+}
+
+export async function listDevinModels(ctx: ProviderCatalogContext): Promise<CatalogModel[]> {
+  return modelsFromCatalog(ctx.config, await loadDevinModelCatalog(ctx));
 }
 
 /** Shared catalog hook body: live `devin models list`, static seed fallback. */

@@ -98,7 +98,8 @@ function modelsFromCatalog(config, catalog) {
     }
     return models;
 }
-export async function listDevinModels(ctx) {
+/** Live raw Devin catalog, with the persistent cache fingerprinted before it is written. */
+export async function loadDevinModelCatalog(ctx) {
     const env = ctx.env ?? process.env;
     const command = devinCommand(ctx);
     const fingerprint = devinCatalogCacheFingerprint(command, env);
@@ -112,7 +113,10 @@ export async function listDevinModels(ctx) {
     });
     const catalog = parseDevinCatalog(output);
     rememberDevinCatalog(catalog, fingerprint, env);
-    return modelsFromCatalog(ctx.config, catalog);
+    return catalog;
+}
+export async function listDevinModels(ctx) {
+    return modelsFromCatalog(ctx.config, await loadDevinModelCatalog(ctx));
 }
 /** Shared catalog hook body: live `devin models list`, static seed fallback. */
 export async function devinCliCatalog(ctx) {

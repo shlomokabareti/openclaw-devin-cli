@@ -7,6 +7,7 @@ import { compactDevinSession } from "./compaction.js";
 import { fetchDevinUsageForContext } from "./devin-quota.js";
 import { runDevinAttempt } from "./harness-attempt.js";
 import { runDevinIsolatedCompletion } from "./isolated-completion.js";
+import { loadDevinNativeModelCatalog } from "./native-catalog.js";
 import { DevinSessionBindings } from "./session-bindings.js";
 import { WarmDevinSessions } from "./warm-sessions.js";
 export const HARNESS_ID = "devin-cli";
@@ -29,12 +30,13 @@ export function createDevinHarness(params) {
     let bindings;
     const store = () => (bindings ??= new DevinSessionBindings(params.stateDir()));
     const warm = new WarmDevinSessions(() => params.keepAliveMs?.() ?? DEFAULT_KEEP_ALIVE_MS);
-    return {
+    const harness = {
         id: HARNESS_ID,
         label: "Devin CLI",
         autoSelection: { providerIds: [params.providerId] },
         authBootstrap: "harness",
         executionEnvironment: "host-only",
+        modelCatalogProviderIds: [params.providerId],
         supports: ({ provider, requestedRuntime, modelProvider }) => {
             if (requestedRuntime !== HARNESS_ID && requestedRuntime !== "auto") {
                 return { supported: false, reason: "Devin CLI runs only on its own runtime" };
@@ -53,6 +55,7 @@ export function createDevinHarness(params) {
             }
             return { supported: true, priority: 100 };
         },
+        loadModelCatalog: (input) => loadDevinNativeModelCatalog({ providerId: params.providerId, runtimeId: HARNESS_ID, input }),
         runAttempt: (input) => {
             const toolSurface = params.resolveToolSurface(input);
             assertToolPolicyEnforceable(input, toolSurface);
@@ -110,4 +113,5 @@ export function createDevinHarness(params) {
             await warm.closeAll();
         },
     };
+    return harness;
 }
