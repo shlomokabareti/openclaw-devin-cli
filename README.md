@@ -187,9 +187,9 @@ guarded by a random bearer token, passed to `devin acp` in `session/new` /
 - `devin`: no `openclaw` MCP server; Devin's built-in tools only.
 
 Chats with tool restrictions (tool profiles, `tools.allow`/`deny`, group or
-sender policies, `disableTools`) only run in `openclaw` mode, since that's the
-one mode where OpenClaw decides every tool Devin can call. In `both` or `devin`
-mode those turns fail with an error saying so.
+sender policies, `disableTools`) currently fail closed in every mode. Even
+`openclaw` mode cannot yet isolate Devin's user/project MCP configuration, so
+the harness does not claim exact OpenClaw tool-policy enforcement.
 
 ## OpenClaw's configured MCP servers
 
@@ -327,6 +327,12 @@ queried once Devin is logged in.
   for this plugin to isolate it. The harness therefore does not certify exact
   OpenClaw tool-policy enforcement; explicitly restricted turns fail closed
   until Devin exposes that boundary.
+- **Model-policy limitation.** The harness reports native session model/auth
+  ownership and validates that ownership before resuming, but it does not claim
+  exact operator model-policy enforcement. Devin's `smart` permission mode can
+  use a separate fast model for approval judgments, and native subagents can
+  have independent model configuration; Devin does not yet expose those
+  inference dispatches for OpenClaw to bind.
 - **Process isolation.** ACP agents are launched with
   `--process-model in-process` so Devin's shared daemon cannot mix this
   harness's config, lifecycle, or warm-session ownership with unrelated CLI

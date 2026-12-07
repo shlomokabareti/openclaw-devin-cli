@@ -10,6 +10,7 @@ import {
   type AgentHarnessSessionDeletionMutation,
   type AgentHarnessV2,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { createNativeSessionCommitFinalizer } from "openclaw/plugin-sdk/agent-harness-session-runtime";
 import { compactDevinSession } from "./compaction.js";
 import { fetchDevinUsageForContext } from "./devin-quota.js";
 import { runDevinAttempt, type DevinAttemptDeps, type DevinToolSurface } from "./harness-attempt.js";
@@ -25,6 +26,7 @@ const DEFAULT_KEEP_ALIVE_MS = 120_000;
 /** Catalog ownership is forward-compatible metadata: OpenClaw 2026.12.3
  * already invokes loadModelCatalog but does not type this declaration yet. */
 type HarnessWithCatalogOwnership = AgentHarnessV2 & {
+  attemptContractVersion?: 3;
   modelCatalogProviderIds?: readonly string[];
 };
 
@@ -66,9 +68,11 @@ export function createDevinHarness(params: {
   const harness: HarnessWithCatalogOwnership = {
     id: HARNESS_ID,
     label: "Devin CLI",
+    attemptContractVersion: 3,
     autoSelection: { providerIds: [params.providerId] },
     authBootstrap: "harness",
     executionEnvironment: "host-only",
+    resolveIsolatedCompletionRuntime: () => "self",
     modelCatalogProviderIds: [params.providerId],
     supports: ({ provider, requestedRuntime, modelProvider }) => {
       if (requestedRuntime !== HARNESS_ID && requestedRuntime !== "auto") {
@@ -161,13 +165,37 @@ export function createDevinHarness(params: {
       store().delete(input.sessionId);
       await warm.evict(input.sessionId);
     },
+    withSessionContextReset: async <T>(
+      input: Parameters<NonNullable<AgentHarnessV2["withSessionContextReset"]>>[0],
+      run: (mutation: AgentHarnessSessionDeletionMutation) => Promise<T>,
+    ): Promise<T> => {
+      input.assertCurrent();
+      const ids = [...new Set([input.sessionId, ...(input.previousSessionId ? [input.previousSessionId] : [])])];
+      const previous = new Map(ids.map((id) => [id, store().get(id)] as const));
+      input.assertCurrent();
+      return await run(createNativeSessionCommitFinalizer({
+        commit: () => {
+          input.assertCurrent();
+          for (const id of ids) {
+            store().delete(id);
+            void warm.evict(id);
+          }
+        },
+        rollback: () => {
+          input.assertCurrent();
+          for (const [id, binding] of previous) {
+            if (binding) store().set(id, binding);
+          }
+        },
+      }));
+    },
     withSessionDeletion: async <T>(
       input: AgentHarnessSessionDeletionParams,
       run: (mutation: AgentHarnessSessionDeletionMutation) => Promise<T>,
     ): Promise<T> => {
       input.assertCurrent();
       const previous = store().get(input.sessionId);
-      return await run({
+      return await run(createNativeSessionCommitFinalizer({
         commit: () => {
           store().delete(input.sessionId);
           void warm.evict(input.sessionId);
@@ -175,7 +203,7 @@ export function createDevinHarness(params: {
         rollback: () => {
           if (previous) store().set(input.sessionId, previous);
         },
-      });
+      }));
     },
     // Same quota as the provider hook (which stays authoritative), for usage
     // lookups that resolve through the runtime instead of the provider.

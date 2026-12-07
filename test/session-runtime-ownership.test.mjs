@@ -36,14 +36,14 @@ test("bound Devin sessions report native model and auth ownership", async () => 
     devinSessionId: "devin-session",
     cwd: "/tmp/work",
     sessionKey: "agent:main:test",
-    model: "swe-2-flash-medium",
+    model: "swe-2-flash",
     contextTokens: 1234,
     updatedAt: 1,
   });
   assert.deepEqual(await harness.resolveSessionRuntimeOwnershipAsync(ownershipParams()), {
     model: "native",
     auth: "native",
-    modelRef: { provider: "devin-cli", model: "swe-2-flash-medium" },
+    modelRef: { provider: "devin-cli", model: "swe-2-flash" },
   });
 });
 
@@ -53,7 +53,7 @@ test("ownership follows the exact predecessor binding", async () => {
     devinSessionId: "devin-session",
     cwd: "/tmp/work",
     sessionKey: "agent:main:test",
-    model: "claude-opus-5-5-high",
+    model: "claude-opus-5-5",
     updatedAt: 1,
   });
   assert.deepEqual(
@@ -63,7 +63,7 @@ test("ownership follows the exact predecessor binding", async () => {
     {
       model: "native",
       auth: "native",
-      modelRef: { provider: "devin-cli", model: "claude-opus-5-5-high" },
+      modelRef: { provider: "devin-cli", model: "claude-opus-5-5" },
     },
   );
 });

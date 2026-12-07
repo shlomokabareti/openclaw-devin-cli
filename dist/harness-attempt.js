@@ -5,7 +5,7 @@
  * result is appended as its own typed message while the turn streams, and the
  * matching live `item`/`tool` events are emitted with paired tool-call ids.
  */
-import { clearActiveEmbeddedRun, emitAgentEvent, extractMessagingToolSend, getPluginToolSideEffectOwnerKey, isMessagingToolSendAction, projectAgentToolActivity, runAgentHarnessAfterCompactionHook, runAgentHarnessAfterToolCallHook, runAgentHarnessBeforeCompactionHook, sanitizeToolResult, resolveAgentHarnessBeforePromptBuildResult, resolveBootstrapContextForRun, setActiveEmbeddedRun, } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { clearActiveEmbeddedRun, emitAgentEvent, extractMessagingToolSend, getPluginToolSideEffectOwnerKey, isMessagingToolSendAction, projectAgentToolActivity, runAgentHarnessAfterCompactionHook, runAgentHarnessAfterToolCallHook, runAgentHarnessBeforeCompactionHook, sanitizeToolResult, resolveAgentHarnessBeforePromptBuildResult, resolveBootstrapContextForRun, setActiveEmbeddedRun, AgentHarnessPreflightError, } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { SessionManager } from "openclaw/plugin-sdk/agent-sessions";
 import { resolveStorePath } from "openclaw/plugin-sdk/session-store-runtime";
 import { appendSessionTranscriptMessageByIdentityStrict, appendSessionTranscriptMessagesByIdentity, publishSessionTranscriptUpdateByIdentity, } from "openclaw/plugin-sdk/session-transcript-runtime";
@@ -73,6 +73,23 @@ async function ensureDevinModel(acp, sessionId, requested, state, warn) {
         }
         throw new Error(`devin-cli: Devin is running ${state.current ?? "an unknown model"} and would not switch to ${requested} (${String(lastError)})`);
     }
+}
+export function assertExpectedDevinOwnership(input, binding) {
+    const expected = input.expectedSessionRuntimeOwnership;
+    if (!expected)
+        return;
+    const message = !binding
+        ? "Devin's native session binding is unavailable. Reattach the original Devin session before retrying."
+        : expected.auth !== "native"
+            ? "Devin CLI owns authentication for this native session and cannot use host-prepared credentials."
+            : expected.modelRef &&
+                (!binding.model ||
+                    expected.modelRef.provider.toLowerCase() !== input.provider.toLowerCase() ||
+                    expected.modelRef.model !== binding.model)
+                ? "Devin's bound native model no longer matches this session. Reattach the original Devin session before retrying."
+                : undefined;
+    if (message)
+        throw new AgentHarnessPreflightError(message, { scope: "harness", userMessage: message });
 }
 function asRecord(value) {
     return value && typeof value === "object" && !Array.isArray(value)
@@ -563,7 +580,14 @@ export async function runDevinAttempt(input, deps) {
         assertActive();
         const stored = deps.bindings.get(input.sessionId);
         const binding = stored?.cwd === input.workspaceDir ? stored : undefined;
-        const model = deps.resolveModel(input);
+        if (input.expectedSessionRuntimeOwnership && stored && stored.cwd !== input.workspaceDir) {
+            const message = "Devin's native session belongs to a different workspace. Reattach it in that workspace before retrying.";
+            throw new AgentHarnessPreflightError(message, { scope: "harness", userMessage: message });
+        }
+        assertExpectedDevinOwnership(input, binding);
+        const model = input.thinkLevel === undefined && input.expectedSessionRuntimeOwnership
+            ? undefined
+            : deps.resolveModel(input);
         const permissionMode = deps.resolveSessionMode(input);
         const acpMode = normalizeDevinSessionMode(permissionMode);
         const readOnlyMode = acpMode === "ask" || acpMode === "plan";
@@ -698,6 +722,10 @@ export async function runDevinAttempt(input, deps) {
                     resumed = true;
                 }
                 catch (error) {
+                    if (input.expectedSessionRuntimeOwnership) {
+                        const message = `devin-cli: could not resume the owned Devin session ${binding.devinSessionId} (${String(error)})`;
+                        throw new AgentHarnessPreflightError(message, { scope: "harness", userMessage: message });
+                    }
                     deps.logger?.warn?.(`devin-cli: could not resume Devin session ${binding.devinSessionId}; starting fresh (${String(error)})`);
                 }
             }
@@ -722,7 +750,8 @@ export async function runDevinAttempt(input, deps) {
             devinSessionId,
             cwd,
             sessionKey,
-            ...(activeModel ? { model: activeModel } : {}),
+            model: input.modelId,
+            ...(activeModel ? { nativeModel: activeModel } : {}),
             ...(resumed && binding?.contextTokens !== undefined ? { contextTokens: binding.contextTokens } : {}),
             updatedAt: Date.now(),
         });
@@ -784,6 +813,7 @@ export async function runDevinAttempt(input, deps) {
         steerable = true;
         let result;
         try {
+            assertActive();
             result = await acp.prompt(devinSessionId, promptText, (input.images ?? []).map((image) => ({ data: image.data, mimeType: image.mimeType })));
         }
         finally {
@@ -852,7 +882,8 @@ export async function runDevinAttempt(input, deps) {
                 devinSessionId,
                 cwd,
                 sessionKey,
-                ...(activeModel ? { model: activeModel } : {}),
+                model: input.modelId,
+                ...(activeModel ? { nativeModel: activeModel } : {}),
                 contextTokens: usage.contextTokens,
                 updatedAt: Date.now(),
             });

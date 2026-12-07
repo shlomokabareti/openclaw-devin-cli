@@ -3,6 +3,7 @@
  * turn natively through `devin acp`, owning the OpenClaw transcript mirror.
  */
 import { AgentHarnessPreflightError, } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { createNativeSessionCommitFinalizer } from "openclaw/plugin-sdk/agent-harness-session-runtime";
 import { compactDevinSession } from "./compaction.js";
 import { fetchDevinUsageForContext } from "./devin-quota.js";
 import { runDevinAttempt } from "./harness-attempt.js";
@@ -35,9 +36,11 @@ export function createDevinHarness(params) {
     const harness = {
         id: HARNESS_ID,
         label: "Devin CLI",
+        attemptContractVersion: 3,
         autoSelection: { providerIds: [params.providerId] },
         authBootstrap: "harness",
         executionEnvironment: "host-only",
+        resolveIsolatedCompletionRuntime: () => "self",
         modelCatalogProviderIds: [params.providerId],
         supports: ({ provider, requestedRuntime, modelProvider }) => {
             if (requestedRuntime !== HARNESS_ID && requestedRuntime !== "auto") {
@@ -134,10 +137,32 @@ export function createDevinHarness(params) {
             store().delete(input.sessionId);
             await warm.evict(input.sessionId);
         },
+        withSessionContextReset: async (input, run) => {
+            input.assertCurrent();
+            const ids = [...new Set([input.sessionId, ...(input.previousSessionId ? [input.previousSessionId] : [])])];
+            const previous = new Map(ids.map((id) => [id, store().get(id)]));
+            input.assertCurrent();
+            return await run(createNativeSessionCommitFinalizer({
+                commit: () => {
+                    input.assertCurrent();
+                    for (const id of ids) {
+                        store().delete(id);
+                        void warm.evict(id);
+                    }
+                },
+                rollback: () => {
+                    input.assertCurrent();
+                    for (const [id, binding] of previous) {
+                        if (binding)
+                            store().set(id, binding);
+                    }
+                },
+            }));
+        },
         withSessionDeletion: async (input, run) => {
             input.assertCurrent();
             const previous = store().get(input.sessionId);
-            return await run({
+            return await run(createNativeSessionCommitFinalizer({
                 commit: () => {
                     store().delete(input.sessionId);
                     void warm.evict(input.sessionId);
@@ -146,7 +171,7 @@ export function createDevinHarness(params) {
                     if (previous)
                         store().set(input.sessionId, previous);
                 },
-            });
+            }));
         },
         // Same quota as the provider hook (which stays authoritative), for usage
         // lookups that resolve through the runtime instead of the provider.

@@ -9,8 +9,10 @@ export type DevinSessionBinding = {
   devinSessionId: string;
   cwd: string;
   sessionKey?: string;
-  /** Exact Devin model the harness last established for this native session. */
+  /** OpenClaw logical model id selected for this native session. */
   model?: string;
+  /** Exact Devin model id Devin last reported for this native session. */
+  nativeModel?: string;
   /** Devin's active context size after the last completed turn. */
   contextTokens?: number;
   updatedAt: number;
