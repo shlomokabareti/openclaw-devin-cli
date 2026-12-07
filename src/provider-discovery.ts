@@ -195,7 +195,10 @@ export function resolveDevinCliSyntheticAuth({
   provider?: string;
   env?: NodeJS.ProcessEnv;
 }) {
-  if (provider?.toLowerCase() !== BACKEND_ID || !readDevinCredentialsSync(env)) {
+  if (provider?.toLowerCase() !== BACKEND_ID) {
+    return undefined;
+  }
+  if (!env.WINDSURF_API_KEY?.trim() && !readDevinCredentialsSync(env)) {
     return undefined;
   }
   return {

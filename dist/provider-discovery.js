@@ -129,7 +129,10 @@ export async function devinCliCatalog(ctx) {
     return { providers: { [BACKEND_ID]: staticProvider() } };
 }
 export function resolveDevinCliSyntheticAuth({ provider, env = process.env, }) {
-    if (provider?.toLowerCase() !== BACKEND_ID || !readDevinCredentialsSync(env)) {
+    if (provider?.toLowerCase() !== BACKEND_ID) {
+        return undefined;
+    }
+    if (!env.WINDSURF_API_KEY?.trim() && !readDevinCredentialsSync(env)) {
         return undefined;
     }
     return {

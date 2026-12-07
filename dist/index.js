@@ -89,6 +89,9 @@ function buildDevinCliProvider(config) {
             if (provider?.toLowerCase() !== DEVIN_USAGE_PROVIDER_ID) {
                 return undefined;
             }
+            const envKey = env.WINDSURF_API_KEY?.trim();
+            if (envKey)
+                return { token: envKey };
             const credentials = await readDevinCredentials(env);
             return credentials ? { token: credentials.apiKey } : { handled: true };
         },
