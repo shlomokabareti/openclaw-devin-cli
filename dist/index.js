@@ -11,7 +11,7 @@ import { resolveExecModePolicy } from "openclaw/plugin-sdk/exec-approvals-runtim
 import { resolveAgentConfig } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-runtime";
 import { createDevinHarness } from "./harness.js";
-import { devinCommand, reasoningFamiliesFor, resolveDevinCliSyntheticAuth, } from "./provider-discovery.js";
+import { devinCommand, reasoningFamiliesFor, } from "./provider-discovery.js";
 import { familyDefaultLevel, familyLevels, findReasoningFamily, loadDevinCatalogSync, resolveFamilyVariant, } from "./reasoning-families.js";
 import { DEVIN_USAGE_PROVIDER_ID, fetchDevinUsageForContext, readDevinCredentials, } from "./devin-quota.js";
 const PROVIDER_ID = "devin-cli";
@@ -79,10 +79,11 @@ function buildDevinCliProvider(config) {
         envVars: [],
         auth: [],
         authScope: "plugin",
-        // Devin CLI owns its own login (devin auth login); surface local credential
-        // evidence synchronously so OpenClaw's prepared model catalog does not depend
-        // on legacy async synthetic-auth preparation.
-        resolveSyntheticAuth: resolveDevinCliSyntheticAuth,
+        // Devin CLI owns its own login (devin auth login). Static provider discovery
+        // declares that native credential evidence, but the runtime provider must not
+        // duplicate it: OpenClaw treats a selected host auth mode as authoritative and
+        // then skips native catalog-readiness evaluation, making every picker row
+        // unavailable even though the harness owns the credentials.
         // `/usage`: the manifest's authEvidence gates on Devin's credentials file;
         // the key in it authenticates the same quota call Devin's own `/usage` makes.
         resolveUsageAuth: async ({ provider, env }) => {
