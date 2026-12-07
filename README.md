@@ -18,9 +18,9 @@ that foundation forward for current OpenClaw and Devin CLI releases.
 
 The plugin registers two things with the same id, `devin-cli`:
 
-- a **provider**, which makes `devin-cli/<model>` refs resolvable, publishes
-  the model catalog and reasoning slider, and reports Devin's native login as
-  auth;
+- a **provider**, which makes `devin-cli/<model>` refs resolvable, supplies
+  credential evidence, usage, thinking metadata and dynamic configured-model
+  resolution;
 - an **agent harness** (`api.registerAgentHarness`), which claims every
   `devin-cli` route and runs the turn itself.
 
@@ -148,11 +148,15 @@ Setup verification is turn-free: the harness checks `devin auth status` and then
 verifies that the exact resolved Devin model variant appears in the account's
 machine-readable catalog. It never sends a prompt merely to prove setup.
 
-The harness also implements OpenClaw's native `loadModelCatalog` inventory. Those
-picker rows are owned by the `devin-cli` runtime and deliberately omit the provider
-registry's inert HTTP transport; configured reasoning families carry their offered
-thinking levels directly on the native row. The legacy provider catalog remains
-during the migration so older OpenClaw model resolution paths keep working.
+The harness implements OpenClaw's native `loadModelCatalog` inventory. Those
+picker rows are owned by the `devin-cli` runtime and deliberately omit host HTTP
+transport metadata; configured reasoning families carry their offered thinking
+levels directly on the native row. The plugin activates at startup because an
+explicitly installed native runtime integration must register its inventory owner
+before OpenClaw prepares the picker catalog. There is no duplicated static or
+provider-catalog model table; the only remaining legacy transport shape is the
+inert `api`/`baseUrl` pair OpenClaw 2026.12 requires when resolving an explicitly
+configured dynamic model ref.
 
 The model catalog cache is fingerprinted by the resolved Devin executable/version,
 credential identity, API server, and Devin organization config. Fingerprints contain
@@ -268,12 +272,12 @@ again (configured families still collapse). Variant ids like
 
 ## Usage
 
-The plugin exposes a model catalog for `devin-cli`: a static manifest seed
-keeps the provider visible offline, and `dist/provider-discovery.js` (declared
-via `providerCatalogEntry`) runs `devin models list --format json` when
-discovery refreshes, publishing one row per reasoning family plus the
-variants that don't belong to one. The last catalog is cached in
-`~/.cache/openclaw-devin-cli/models.json` for per-run lookups.
+The harness exposes the account model catalog for `devin-cli` through
+OpenClaw's native inventory contract. It runs `devin models list --format json`,
+publishing one row per reasoning family plus the variants that don't belong to
+one. The last catalog is cached in `~/.cache/openclaw-devin-cli/models.json` for
+per-run lookups. Signed-in inventory is authoritative; no static seed stands in
+for Devin's account-visible models.
 
 ```bash
 openclaw agent --local -m "hello" --model devin-cli/claude-opus-5-5 --thinking max  # -> claude-opus-5-5-max
@@ -315,6 +319,38 @@ The provider's `resolveUsageAuth`/`fetchUsageSnapshot` (declared via
 `setup.providers[].authEvidence` points OpenClaw at
 `${XDG_DATA_HOME:-~/.local/share}/devin/credentials.toml`, so usage is only
 queried once Devin is logged in.
+
+## Upstream Devin CLI requirements
+
+The plugin is at the edge of what can be owned correctly from OpenClaw alone.
+These Devin CLI contracts are required before the remaining approximations can
+become exact:
+
+1. **ACP-only MCP isolation.** A supported way to make the `mcpServers` supplied
+   in `session/new`/`session/load` the complete MCP boundary for that session
+   (for example `--no-configured-mcp`, an isolated config path, or an explicit
+   ACP isolation mode). Today Devin also loads user/project MCP configuration,
+   so the harness cannot enforce exact OpenClaw tool policy and fails restricted
+   turns closed.
+2. **Machine-readable native tool inventory or exact disabling.** The harness
+   currently denies a static list of built-in tool names. Devin adding or
+   renaming a native tool must not silently widen tool authority; Devin should
+   expose its tool inventory or a supported "disable all native tools" boundary.
+3. **Machine-readable account and quota status.** A stable surface such as
+   `devin usage --format json` or an ACP account-status method should replace
+   the private `GetUserStatus` Connect endpoint and direct `credentials.toml`
+   parsing. Until then quota is best-effort integration with Devin internals.
+4. **Versioned ACP capability negotiation.** Devin's private `_cognition.ai`
+   methods, session config options, elicitation behavior, permission-mode ids,
+   model metadata and native subagent/model dispatches need documented capability
+   negotiation. In particular, exact model-policy enforcement requires visibility
+   or control over auxiliary inference such as `smart` permission judgments and
+   native subagent model selection.
+
+These are intentionally requirements, not plugin workarounds. The plugin keeps
+each private dependency isolated behind `src/devin-acp.ts`,
+`src/devin-config.ts`, or `src/devin-quota.ts` so it can be deleted when Devin
+ships the supported contract.
 
 ## Caveats / open questions
 
