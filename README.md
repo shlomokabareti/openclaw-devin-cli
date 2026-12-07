@@ -7,7 +7,8 @@ runs the turn through `devin acp` with Devin's own login, models and sessions,
 never through an upstream provider API.
 
 Status: experimental / alpha, verified end-to-end on OpenClaw 2026.12.3 +
-Devin CLI 3000.16.x (see [Testing](#testing)).
+Devin CLI 3000.16.x (see [Testing](#testing)). The hard floor is Devin CLI
+3000.13.4, the first release with the `--process-model` ACP ownership boundary.
 
 This repository is a fork of [spacedouut/openclaw-devin-cli](https://github.com/spacedouut/openclaw-devin-cli).
 The original plugin established the core ACP harness design; this fork carries

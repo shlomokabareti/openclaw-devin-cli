@@ -21,7 +21,8 @@ process.stdin.on("data", (c) => {
   while ((i = buf.indexOf("\\n")) >= 0) {
     const m = JSON.parse(buf.slice(0, i));
     buf = buf.slice(i + 1);
-    if (m.method === "session/new") send({ id: m.id, result: { sessionId: "s1" } });
+    if (m.method === "initialize") send({ id: m.id, result: { protocolVersion: 1, agentInfo: { version: "3000.16.16" } } });
+    else if (m.method === "session/new") send({ id: m.id, result: { sessionId: "s1" } });
     else if (m.method === "session/prompt") {
       if (behavior === "tool") update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "read" });
       update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Disk cleanup " } });

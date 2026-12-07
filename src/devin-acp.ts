@@ -8,6 +8,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 
 export const DEVIN_CLIENT_VERSION = "0.6.0";
+/** First Devin CLI release with the ACP `--process-model` ownership boundary. */
+export const MIN_DEVIN_CLI_VERSION = "3000.13.4";
 const STDERR_TAIL = 16_000;
 
 const DEVIN_CLIENT_META = {
@@ -107,6 +109,23 @@ export class AcpRequestError extends Error {
   }
 }
 
+function versionParts(version: string): number[] | undefined {
+  const parts = version.trim().split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
+  return parts.length >= 3 && parts.every((part) => Number.isSafeInteger(part)) ? parts : undefined;
+}
+
+export function isDevinCliVersionSupported(version: string, minimum = MIN_DEVIN_CLI_VERSION): boolean {
+  const actual = versionParts(version);
+  const required = versionParts(minimum);
+  if (!actual || !required) return false;
+  const length = Math.max(actual.length, required.length);
+  for (let index = 0; index < length; index += 1) {
+    const delta = (actual[index] ?? 0) - (required[index] ?? 0);
+    if (delta !== 0) return delta > 0;
+  }
+  return true;
+}
+
 export function acpText(content: AcpContent | AcpContent[] | undefined): string {
   if (!content) return "";
   if (Array.isArray(content)) return content.map(acpText).join("");
@@ -177,6 +196,7 @@ export class DevinAcpProcess {
   private buffer = "";
   private stderr = "";
   private closed = false;
+  agentVersion: string | undefined;
   readonly exited: Promise<{ code: number | null; signal: NodeJS.Signals | null; error?: Error }>;
 
   constructor(
@@ -334,7 +354,10 @@ export class DevinAcpProcess {
   }
 
   async initialize(): Promise<void> {
-    await this.request("initialize", {
+    const initialized = await this.request<{
+      protocolVersion?: unknown;
+      agentInfo?: { version?: unknown };
+    }>("initialize", {
       protocolVersion: 1,
       clientCapabilities: {
         fs: { readTextFile: false, writeTextFile: false },
@@ -345,6 +368,16 @@ export class DevinAcpProcess {
       },
       clientInfo: { name: "devin-cli", version: DEVIN_CLIENT_VERSION },
     });
+    if (initialized?.protocolVersion !== 1) {
+      throw new Error(`devin-cli: unsupported ACP protocol version ${JSON.stringify(initialized?.protocolVersion)}`);
+    }
+    const version = typeof initialized?.agentInfo?.version === "string" ? initialized.agentInfo.version : undefined;
+    this.agentVersion = version;
+    if (version && !isDevinCliVersionSupported(version)) {
+      throw new Error(
+        `devin-cli: Devin CLI ${version} is unsupported; install Devin CLI ${MIN_DEVIN_CLI_VERSION} or newer`,
+      );
+    }
   }
 
   async newSession(

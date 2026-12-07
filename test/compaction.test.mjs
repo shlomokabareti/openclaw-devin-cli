@@ -35,7 +35,8 @@ process.stdin.on("data", (c) => {
     buf = buf.slice(i + 1);
     if (m.method) record({ method: m.method, params: m.params });
     if (m.id != null && !m.method && replies.has(m.id)) { replies.get(m.id)(m); continue; }
-    if (m.method === "session/load") {
+    if (m.method === "initialize") send({ id: m.id, result: { protocolVersion: 1, agentInfo: { version: "3000.16.16" } } });
+    else if (m.method === "session/load") {
       if (behavior === "load-fail") send({ id: m.id, error: { code: -32000, message: "no such session" } });
       else send({ id: m.id, result: {} });
     } else if (m.method === "session/prompt") {

@@ -72,7 +72,7 @@ process.stdin.on("data", (c) => {
     buf = buf.slice(i + 1);
     if (m.method === "initialize") {
       record({ elicitation: m.params.clientCapabilities.elicitation });
-      send({ id: m.id, result: {} });
+      send({ id: m.id, result: { protocolVersion: 1, agentInfo: { version: "3000.16.16" } } });
       setTimeout(() => send({ id: 77, method: "elicitation/create", params: { sessionId: "d1", mode: "form", message: "Pick", requestedSchema: { type: "object", properties: {}, required: [] } } }), 10);
     } else if (m.id === 77 && !m.method) {
       record({ response: m.result });
@@ -108,4 +108,13 @@ process.stdin.on("end", () => process.exit(0));
   const recorded = JSON.parse(readFileSync(log, "utf8"));
   assert.deepEqual(recorded.elicitation, { form: {}, url: {} });
   assert.deepEqual(recorded.response, { action: "accept", content: { ok: true } });
+});
+
+test("accepts the minimum process-model version and rejects older versions", async () => {
+  const { isDevinCliVersionSupported } = await import("../dist/devin-acp.js");
+  assert.equal(isDevinCliVersionSupported("3000.13.4"), true);
+  assert.equal(isDevinCliVersionSupported("3000.13.5"), true);
+  assert.equal(isDevinCliVersionSupported("3000.12.99"), false);
+  assert.equal(isDevinCliVersionSupported("3000.13"), false);
+  assert.equal(isDevinCliVersionSupported("next"), false);
 });
