@@ -5,6 +5,7 @@
 import {
   AgentHarnessPreflightError,
   type AgentHarnessAttemptParamsV2,
+  type AgentHarnessModelCatalogParams,
   type AgentHarnessResetParams,
   type AgentHarnessSessionDeletionParams,
   type AgentHarnessSessionDeletionMutation,
@@ -12,7 +13,7 @@ import {
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 import { createNativeSessionCommitFinalizer } from "openclaw/plugin-sdk/agent-harness-session-runtime";
 import { compactDevinSession } from "./compaction.js";
-import { fetchDevinUsageForContext } from "./devin-quota.js";
+import { fetchDevinUsageForContext, readDevinCredentialsSync } from "./devin-quota.js";
 import { runDevinAttempt, type DevinAttemptDeps, type DevinToolSurface } from "./harness-attempt.js";
 import { runDevinIsolatedCompletion, type IsolatedCompletionParams } from "./isolated-completion.js";
 import { loadDevinNativeModelCatalog } from "./native-catalog.js";
@@ -64,6 +65,33 @@ export function createDevinHarness(params: {
   let bindings: DevinSessionBindings | undefined;
   const store = () => (bindings ??= new DevinSessionBindings(params.stateDir()));
   const warm = new WarmDevinSessions(() => params.keepAliveMs?.() ?? DEFAULT_KEEP_ALIVE_MS);
+  const catalogReadiness = new Map<
+    string,
+    { authMode: "api-key" | "oauth"; models: ReadonlySet<string> }
+  >();
+  const catalogScopeKey = (input: {
+    config: AgentHarnessModelCatalogParams["config"];
+    agentId?: string;
+    agentDir?: string;
+    workspaceDir?: string;
+  }) => {
+    const pluginConfig = (
+      input.config as {
+        plugins?: { entries?: Record<string, { config?: unknown } | undefined> };
+      }
+    ).plugins?.entries?.[params.providerId]?.config;
+    let configKey = "";
+    try {
+      configKey = JSON.stringify(pluginConfig ?? null);
+    } catch {
+      configKey = "[unserializable]";
+    }
+    return JSON.stringify([input.agentId, input.agentDir, input.workspaceDir, configKey]);
+  };
+  const catalogAuthMode = (): "api-key" | "oauth" | undefined => {
+    if (process.env.WINDSURF_API_KEY?.trim()) return "api-key";
+    return readDevinCredentialsSync(process.env) ? "oauth" : undefined;
+  };
 
   const harness: HarnessWithCatalogOwnership = {
     id: HARNESS_ID,
@@ -92,8 +120,27 @@ export function createDevinHarness(params: {
       }
       return { supported: true, priority: 100 };
     },
-    loadModelCatalog: (input) =>
-      loadDevinNativeModelCatalog({ providerId: params.providerId, runtimeId: HARNESS_ID, input }),
+    loadModelCatalog: async (input) => {
+      const key = catalogScopeKey(input);
+      catalogReadiness.delete(key);
+      const entries = await loadDevinNativeModelCatalog({
+        providerId: params.providerId,
+        runtimeId: HARNESS_ID,
+        input,
+      });
+      const authMode = catalogAuthMode();
+      if (!disposed && authMode) {
+        catalogReadiness.set(key, { authMode, models: new Set(entries.map((entry) => entry.id)) });
+      }
+      return entries;
+    },
+    readModelCatalogReadiness: (input) => {
+      if (disposed || input.provider.toLowerCase() !== params.providerId) return undefined;
+      const observation = catalogReadiness.get(catalogScopeKey(input));
+      return observation?.models.has(input.modelId)
+        ? { accountType: "devin-cli", authMode: observation.authMode }
+        : undefined;
+    },
     resolveSessionRuntimeOwnershipAsync: async (input) => {
       input.assertCurrent();
       if (disposed) throw new Error("Devin agent harness is disposed");

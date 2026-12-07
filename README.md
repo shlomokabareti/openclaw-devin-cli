@@ -371,7 +371,7 @@ openclaw agent --local -m "hello" --model devin-cli/claude-opus-5-5 --thinking h
 | `src/devin-quota.ts` | `/usage` quota: Devin credentials → `GetUserStatus` → usage snapshot |
 | `src/devin-usage.ts` | ACP `usage_update` → OpenClaw usage, context window, inferred compaction |
 | `src/session-bindings.ts` | OpenClaw session → Devin session id store |
-| `src/provider-discovery.ts` | catalog entry: `devin models list` -> model catalog, static fallback |
+| `src/provider-discovery.ts` | shared catalog discovery, cache parsing, native-auth evidence |
 | `src/reasoning-families.ts` | family + thinking level → Devin variant |
 | `src/sdk-shim.d.ts` | typings for untyped `openclaw/plugin-sdk/*` subpaths |
 

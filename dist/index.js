@@ -11,7 +11,7 @@ import { resolveExecModePolicy } from "openclaw/plugin-sdk/exec-approvals-runtim
 import { resolveAgentConfig } from "openclaw/plugin-sdk/agent-scope-runtime";
 import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-runtime";
 import { createDevinHarness } from "./harness.js";
-import { devinCliCatalog, devinCommand, reasoningFamiliesFor, staticProvider, INERT_TRANSPORT, resolveDevinCliSyntheticAuth, } from "./provider-discovery.js";
+import { devinCommand, reasoningFamiliesFor, INERT_TRANSPORT, resolveDevinCliSyntheticAuth, } from "./provider-discovery.js";
 import { familyDefaultLevel, familyLevels, findReasoningFamily, loadDevinCatalogSync, resolveFamilyVariant, } from "./reasoning-families.js";
 import { DEVIN_USAGE_PROVIDER_ID, fetchDevinUsageForContext, readDevinCredentials, } from "./devin-quota.js";
 const PROVIDER_ID = "devin-cli";
@@ -58,12 +58,11 @@ function resolveDevinModel(input) {
     return variant ?? input.modelId;
 }
 /**
- * Runtime provider registration. The CLI backend contract only describes how
- * to spawn `devin`; resolving `devin-cli/<model>` refs and feeding the model
- * pickers happen through this ProviderPlugin (same split as Google's
- * `google-gemini-cli`): `staticCatalog`/`catalog` fill `models list`, and
- * `resolveDynamicModel` resolves any model id — Devin CLI owns id validation
- * and accepts arbitrary `--model` values, so resolution passes ids through.
+ * Runtime provider registration. The harness owns picker inventory through
+ * native catalog rows; this thin provider owns plugin credential evidence,
+ * usage, thinking metadata, and dynamic resolution for explicitly configured
+ * model refs. Devin CLI owns id validation and accepts arbitrary `--model`
+ * values, so resolution passes ids through.
  */
 function buildDevinCliProvider(config) {
     return {
@@ -72,14 +71,7 @@ function buildDevinCliProvider(config) {
         docsPath: "/providers/models",
         envVars: [],
         auth: [],
-        staticCatalog: {
-            order: "simple",
-            run: async () => ({ providers: { [PROVIDER_ID]: staticProvider() } }),
-        },
-        catalog: {
-            order: "simple",
-            run: devinCliCatalog,
-        },
+        authScope: "plugin",
         // Devin CLI owns its own login (devin auth login); surface local credential
         // evidence synchronously so OpenClaw's prepared model catalog does not depend
         // on legacy async synthetic-auth preparation.

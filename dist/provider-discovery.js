@@ -1,38 +1,16 @@
 /**
  * Shared model-catalog helpers for `devin-cli`.
  *
- * Used by both the manifest `providerCatalogEntry` module and the runtime
- * `api.registerProvider` registration:
- *
- * - `staticProvider` returns an offline seed so the provider is always
- *   visible in pickers.
- * - `listDevinModels` shells out to `devin models list --format json`
- *   and maps families/variants into catalog models.
+ * Used by the manifest `providerCatalogEntry` module, the runtime provider,
+ * and the harness-owned native inventory. Model rows are discovered through
+ * the harness; this module owns shared Devin catalog parsing and auth evidence.
  */
 import { execFile } from "node:child_process";
 import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-runtime";
 import { deriveReasoningFamilies, mergeConfiguredFamilies, devinCatalogCacheFingerprint, parseDevinCatalog, rememberDevinCatalog, } from "./reasoning-families.js";
 import { readDevinCredentialsSync } from "./devin-quota.js";
 const BACKEND_ID = "devin-cli";
-const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-const DEFAULT_MAX_TOKENS = 128_000;
 export const INERT_TRANSPORT = { api: "openai-responses", baseUrl: "http://127.0.0.1:9/" };
-/** Offline seed so `devin-cli` is visible in model pickers before auth.
- * Every id is a value `devin --model` accepts natively. */
-const STATIC_MODELS = [
-    { id: "adaptive", name: "Adaptive", reasoning: false, input: ["text", "image"], cost: ZERO_COST, maxTokens: DEFAULT_MAX_TOKENS },
-    ...["swe-2", "claude-sonnet-5", "claude-opus-5-5", "gpt-6-astra", "kimi-k3", "deepseek-v4-1-flash"].map((id) => ({
-        id,
-        name: id,
-        reasoning: false,
-        input: ["text", "image"],
-        cost: ZERO_COST,
-        maxTokens: DEFAULT_MAX_TOKENS,
-    })),
-];
-export function staticProvider() {
-    return { ...INERT_TRANSPORT, defaultModel: "adaptive", models: STATIC_MODELS };
-}
 function rawPluginConfig(config) {
     return (resolvePluginConfigObject(config, BACKEND_ID) ?? {});
 }
@@ -66,38 +44,6 @@ export function reasoningFamiliesFor(config, catalog) {
         .filter((uid) => Boolean(uid) && !claimed.has(uid.toLowerCase()));
     return { families, standalone };
 }
-/** One catalog row per reasoning family (effort picked by OpenClaw's thinking
- * level) plus one row per Devin variant that isn't part of a family. */
-function modelsFromCatalog(config, catalog) {
-    const { families, standalone } = reasoningFamiliesFor(config, catalog);
-    const variants = new Map(catalog.flatMap((f) => f.variants ?? []).map((v) => [v.model_uid, v]));
-    const models = Object.entries(families).map(([id, family]) => ({
-        id,
-        name: family.label ?? id,
-        reasoning: true,
-        input: ["text", "image"],
-        cost: ZERO_COST,
-        ...(family.contextWindow ? { contextWindow: family.contextWindow } : {}),
-        maxTokens: family.maxTokens ?? DEFAULT_MAX_TOKENS,
-    }));
-    const seen = new Set(models.map((m) => m.id));
-    for (const uid of standalone) {
-        if (seen.has(uid))
-            continue;
-        seen.add(uid);
-        const variant = variants.get(uid);
-        models.push({
-            id: uid,
-            name: variant?.label ?? uid,
-            reasoning: false,
-            input: ["text", "image"],
-            cost: ZERO_COST,
-            ...(variant?.max_context_tokens ? { contextWindow: variant.max_context_tokens } : {}),
-            maxTokens: variant?.max_output_tokens ?? DEFAULT_MAX_TOKENS,
-        });
-    }
-    return models;
-}
 /** Live raw Devin catalog, with the persistent cache fingerprinted before it is written. */
 export async function loadDevinModelCatalog(ctx) {
     const env = ctx.env ?? process.env;
@@ -115,26 +61,6 @@ export async function loadDevinModelCatalog(ctx) {
     rememberDevinCatalog(catalog, fingerprint, env);
     return catalog;
 }
-export async function listDevinModels(ctx) {
-    return modelsFromCatalog(ctx.config, await loadDevinModelCatalog(ctx));
-}
-/** Shared catalog hook body: live `devin models list`, static seed fallback. */
-export async function devinCliCatalog(ctx) {
-    try {
-        const models = await listDevinModels(ctx);
-        if (models.length > 0) {
-            return {
-                providers: {
-                    [BACKEND_ID]: { ...INERT_TRANSPORT, defaultModel: "adaptive", models },
-                },
-            };
-        }
-    }
-    catch {
-        // devin missing/unauthenticated/slow — static seed keeps the provider visible.
-    }
-    return { providers: { [BACKEND_ID]: staticProvider() } };
-}
 export function resolveDevinCliSyntheticAuth({ provider, env = process.env, }) {
     if (provider?.toLowerCase() !== BACKEND_ID) {
         return undefined;
@@ -146,6 +72,11 @@ export function resolveDevinCliSyntheticAuth({ provider, env = process.env, }) {
         apiKey: "openclaw:devin-cli-native-auth",
         source: "Devin CLI native auth",
         mode: "oauth",
+        nativeAuth: {
+            runtime: BACKEND_ID,
+            mode: "oauth",
+            display: { kind: "subscription" },
+        },
     };
 }
 const devinCliProviderDiscovery = {
@@ -153,14 +84,7 @@ const devinCliProviderDiscovery = {
     label: "Devin CLI",
     docsPath: "https://github.com/shlomokabareti/openclaw-devin-cli",
     auth: [],
+    authScope: "plugin",
     resolveSyntheticAuth: resolveDevinCliSyntheticAuth,
-    staticCatalog: {
-        order: "simple",
-        run: async () => ({ providers: { [BACKEND_ID]: staticProvider() } }),
-    },
-    catalog: {
-        order: "simple",
-        run: devinCliCatalog,
-    },
 };
 export default devinCliProviderDiscovery;

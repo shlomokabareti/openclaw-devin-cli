@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -28,9 +28,21 @@ test("harness exposes native catalog rows without fake HTTP transport", () => {
       workspaceDir: process.env.TEST_STATE_DIR,
     });
     const entries = Array.isArray(rows) ? rows : rows.entries;
-    console.log(JSON.stringify(entries));
+    const scope = {
+      config,
+      agentId: "main",
+      agentDir: process.env.TEST_STATE_DIR,
+      workspaceDir: process.env.TEST_STATE_DIR,
+    };
+    console.log(JSON.stringify({
+      entries,
+      ready: harness.readModelCatalogReadiness({ ...scope, provider: "devin-cli", modelId: "claude-opus-5-5" }),
+      missing: harness.readModelCatalogReadiness({ ...scope, provider: "devin-cli", modelId: "missing" }),
+    }));
   `;
   const root = mkdtempSync(join(tmpdir(), "devin-native-catalog-test-"));
+  mkdirSync(join(root, "data", "devin"), { recursive: true });
+  writeFileSync(join(root, "data", "devin", "credentials.toml"), 'windsurf_api_key = "test-token"\n');
   const out = execFileSync(process.execPath, ["--input-type=module", "-e", child], {
     encoding: "utf8",
     env: {
@@ -42,7 +54,9 @@ test("harness exposes native catalog rows without fake HTTP transport", () => {
       WINDSURF_API_KEY: "",
     },
   });
-  const rows = JSON.parse(out);
+  const { entries: rows, ready, missing } = JSON.parse(out);
+  assert.deepEqual(ready, { accountType: "devin-cli", authMode: "oauth" });
+  assert.equal(missing, undefined);
   const opus = rows.find((row) => row.id === "claude-opus-5-5");
   const mystery = rows.find((row) => row.id === "mystery");
   assert.ok(opus);

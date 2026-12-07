@@ -27,19 +27,10 @@
   "modelCatalog": {
     "providers": {
       "devin-cli": {
-        "api": "openai-responses",
-        "baseUrl": "http://127.0.0.1:9/",
+        "authScope": "plugin",
         "defaultModel": "adaptive",
         "defaultUtilityModel": "swe-2",
-        "models": [
-          { "id": "adaptive", "name": "Adaptive", "input": ["text", "image"] },
-          { "id": "swe-2", "name": "SWE-2", "input": ["text", "image"] },
-          { "id": "claude-sonnet-5", "name": "Claude Sonnet 5", "input": ["text", "image"] },
-          { "id": "claude-opus-5-5", "name": "Claude Opus 5.5", "input": ["text", "image"] },
-          { "id": "gpt-6-astra", "name": "GPT-6 Astra", "input": ["text", "image"] },
-          { "id": "kimi-k3", "name": "Kimi K3", "input": ["text", "image"] },
-          { "id": "deepseek-v4-1-flash", "name": "DeepSeek V4.1 Flash", "input": ["text", "image"] }
-        ]
+        "models": []
       }
     },
     "discovery": { "devin-cli": "runtime" }
@@ -64,7 +55,7 @@
     "requiresRuntime": false
   },
   "activation": {
-    "onStartup": false,
+    "onStartup": true,
     "onProviders": ["devin-cli"],
     "onAgentHarnesses": ["devin-cli"]
   },
