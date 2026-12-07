@@ -9,13 +9,13 @@ import {
   getPluginToolMeta,
   isSubagentSessionKey,
   resolveEmbeddedAttemptToolConstructionPlan,
-  resolveModelAuthMode,
+  resolveModelAuthModeAsync,
   type AgentHarnessAttemptParamsV2,
   type AnyAgentTool,
 } from "openclaw/plugin-sdk/agent-harness-runtime";
 
-type CreateToolSurface = NonNullable<AgentHarnessAttemptParamsV2["hostCapabilities"]["createToolSurface"]>;
-type ToolSurfaceOptions = Parameters<CreateToolSurface>[0];
+type CreateToolSurfaceAsync = NonNullable<AgentHarnessAttemptParamsV2["hostCapabilities"]["createToolSurfaceAsync"]>;
+type ToolSurfaceOptions = Parameters<CreateToolSurfaceAsync>[0];
 
 /** OpenClaw tools with a Devin-native equivalent, hidden when Devin keeps its own tools. */
 export const DEVIN_OVERLAPPING_TOOLS: ReadonlySet<string> = new Set([
@@ -33,12 +33,13 @@ function isRawModelRun(input: AgentHarnessAttemptParamsV2): boolean {
   return input.modelRun === true || input.promptMode === "none";
 }
 
-export function buildOpenClawTools(
+export async function buildOpenClawTools(
   input: AgentHarnessAttemptParamsV2,
   options: { agentId: string; exclude?: ReadonlySet<string> },
-): AnyAgentTool[] {
+): Promise<AnyAgentTool[]> {
+  const createToolSurfaceAsync = input.hostCapabilities.createToolSurfaceAsync;
   const createToolSurface = input.hostCapabilities.createToolSurface;
-  if (!createToolSurface) {
+  if (!createToolSurfaceAsync && !createToolSurface) {
     throw new Error("OpenClaw host did not provide a tool surface for the Devin harness");
   }
   const runContext = buildEmbeddedAttemptToolRunContext(input);
@@ -91,7 +92,7 @@ export function buildOpenClawTools(
     modelApi: model?.api,
     modelContextWindowTokens: input.contextTokenBudget ?? model?.contextWindow,
     delegationCapability: input.delegationCapability,
-    modelAuthMode: resolveModelAuthMode(input.provider, input.config, undefined, { workspaceDir }),
+    modelAuthMode: await resolveModelAuthModeAsync(input.provider, input.config, undefined, { workspaceDir }),
     modelHasVision: Array.isArray(model?.input) && model.input.includes("image"),
     requireExplicitMessageTarget: input.requireExplicitMessageTarget ?? isSubagentSessionKey(liveSessionKey),
     disableMessageTool: input.disableMessageTool,
@@ -100,7 +101,14 @@ export function buildOpenClawTools(
     onToolOutcome: input.onToolOutcome,
     isTurnTainted: input.isTurnTainted,
   };
-  const tools = createToolSurface(surfaceOptions, cwd ? { cwd } : undefined);
+  let tools: AnyAgentTool[];
+  if (createToolSurfaceAsync) {
+    tools = await createToolSurfaceAsync(surfaceOptions, cwd ? { cwd } : undefined);
+  } else if (createToolSurface) {
+    tools = createToolSurface(surfaceOptions, cwd ? { cwd } : undefined);
+  } else {
+    throw new Error("OpenClaw host did not provide a tool surface for the Devin harness");
+  }
   const allowed = applyEmbeddedAttemptToolsAllow(tools, plan.runtimeToolAllowlist, {
     toolMeta: getPluginToolMeta,
   });

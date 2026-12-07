@@ -3,7 +3,7 @@
  * admitted-run capability, so each tool keeps OpenClaw policy, approvals,
  * sandbox and before-tool hooks when Devin calls it over MCP.
  */
-import { applyEmbeddedAttemptToolsAllow, buildEmbeddedAttemptToolRunContext, getPluginToolMeta, isSubagentSessionKey, resolveEmbeddedAttemptToolConstructionPlan, resolveModelAuthMode, } from "openclaw/plugin-sdk/agent-harness-runtime";
+import { applyEmbeddedAttemptToolsAllow, buildEmbeddedAttemptToolRunContext, getPluginToolMeta, isSubagentSessionKey, resolveEmbeddedAttemptToolConstructionPlan, resolveModelAuthModeAsync, } from "openclaw/plugin-sdk/agent-harness-runtime";
 /** OpenClaw tools with a Devin-native equivalent, hidden when Devin keeps its own tools. */
 export const DEVIN_OVERLAPPING_TOOLS = new Set([
     "read",
@@ -18,9 +18,10 @@ export const DEVIN_OVERLAPPING_TOOLS = new Set([
 function isRawModelRun(input) {
     return input.modelRun === true || input.promptMode === "none";
 }
-export function buildOpenClawTools(input, options) {
+export async function buildOpenClawTools(input, options) {
+    const createToolSurfaceAsync = input.hostCapabilities.createToolSurfaceAsync;
     const createToolSurface = input.hostCapabilities.createToolSurface;
-    if (!createToolSurface) {
+    if (!createToolSurfaceAsync && !createToolSurface) {
         throw new Error("OpenClaw host did not provide a tool surface for the Devin harness");
     }
     const runContext = buildEmbeddedAttemptToolRunContext(input);
@@ -73,7 +74,7 @@ export function buildOpenClawTools(input, options) {
         modelApi: model?.api,
         modelContextWindowTokens: input.contextTokenBudget ?? model?.contextWindow,
         delegationCapability: input.delegationCapability,
-        modelAuthMode: resolveModelAuthMode(input.provider, input.config, undefined, { workspaceDir }),
+        modelAuthMode: await resolveModelAuthModeAsync(input.provider, input.config, undefined, { workspaceDir }),
         modelHasVision: Array.isArray(model?.input) && model.input.includes("image"),
         requireExplicitMessageTarget: input.requireExplicitMessageTarget ?? isSubagentSessionKey(liveSessionKey),
         disableMessageTool: input.disableMessageTool,
@@ -82,7 +83,16 @@ export function buildOpenClawTools(input, options) {
         onToolOutcome: input.onToolOutcome,
         isTurnTainted: input.isTurnTainted,
     };
-    const tools = createToolSurface(surfaceOptions, cwd ? { cwd } : undefined);
+    let tools;
+    if (createToolSurfaceAsync) {
+        tools = await createToolSurfaceAsync(surfaceOptions, cwd ? { cwd } : undefined);
+    }
+    else if (createToolSurface) {
+        tools = createToolSurface(surfaceOptions, cwd ? { cwd } : undefined);
+    }
+    else {
+        throw new Error("OpenClaw host did not provide a tool surface for the Devin harness");
+    }
     const allowed = applyEmbeddedAttemptToolsAllow(tools, plan.runtimeToolAllowlist, {
         toolMeta: getPluginToolMeta,
     });

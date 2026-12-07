@@ -361,7 +361,7 @@ export async function runDevinAttempt(input, deps) {
                 messages: group.map((write) => ({
                     message: { ...write.message, idempotencyKey: write.key },
                     idempotencyLookup: "scan",
-                    beforeFreshMessageCommit: () => input.hostCapabilities.assertActive(),
+                    preparation: { source: () => input.hostCapabilities.assertActive() },
                 })),
             });
             const committed = group.findIndex((write) => write.itemIds?.length);
@@ -578,7 +578,7 @@ export async function runDevinAttempt(input, deps) {
         const mcpServers = [];
         let openClawTools = [];
         if (deps.toolSurface !== "devin") {
-            openClawTools = buildOpenClawTools(input, {
+            openClawTools = await buildOpenClawTools(input, {
                 agentId,
                 ...(deps.toolSurface === "both" ? { exclude: DEVIN_OVERLAPPING_TOOLS } : {}),
             });
@@ -814,9 +814,9 @@ export async function runDevinAttempt(input, deps) {
                 runId: input.runId,
                 updateMode: finished.final.itemIds ? "none" : "inline",
                 message: { ...message, idempotencyKey: finished.final.key },
-                prepareMessageAfterIdempotencyCheck: (candidate) => {
-                    input.hostCapabilities.assertActive();
-                    return candidate;
+                preparation: {
+                    source: () => input.hostCapabilities.assertActive(),
+                    prepareMessage: async (candidate) => candidate,
                 },
             });
             if (written.kind !== "result") {

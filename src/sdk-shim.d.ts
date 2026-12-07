@@ -39,7 +39,10 @@ declare module "openclaw/plugin-sdk/session-transcript-runtime" {
     eventId?: string;
     idempotencyLookup?: "scan" | "scan-assistant" | "caller-checked";
     now?: number;
-    beforeFreshMessageCommit?: () => void;
+    preparation?: {
+      prepareMessage?: (message: TMessage) => Promise<TMessage | undefined>;
+      source?: () => void;
+    };
   };
 
   export function appendSessionTranscriptMessageByIdentityStrict<TMessage>(
@@ -49,7 +52,6 @@ declare module "openclaw/plugin-sdk/session-transcript-runtime" {
         cwd?: string;
         runId?: string;
         updateMode?: "none" | "inline" | "file-only";
-        prepareMessageAfterIdempotencyCheck?: (message: TMessage) => TMessage | undefined;
       },
   ): Promise<
     | { kind: "result"; result: TranscriptMessageAppendResult<TMessage> }
