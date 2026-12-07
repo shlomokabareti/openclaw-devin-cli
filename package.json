@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "verify:dist": "npm run build && git diff --exit-code -- dist"
   },
   "peerDependencies": {
     "openclaw": ">=2026.12.3"
