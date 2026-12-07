@@ -168,6 +168,12 @@ export class DevinAcpProcess {
     const args = [
       ...(params.configPath ? ["--config", params.configPath] : []),
       "acp",
+      // Keep the agent inside this ACP process. Since Devin 3000.13.x its
+      // default daemon shares one long-lived agent process across unrelated
+      // CLI/Desktop clients, so config, lifecycle and warm-session ownership
+      // would no longer be private to this harness turn.
+      "--process-model",
+      "in-process",
       ...(params.model ? ["--model", params.model] : []),
     ];
     this.child = spawn(command, args, {

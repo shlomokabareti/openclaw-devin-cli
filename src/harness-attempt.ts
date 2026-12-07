@@ -118,7 +118,7 @@ function isRootUpdate(update: AcpSessionUpdate): boolean {
   return typeof parent !== "string" || parent === "root";
 }
 
-const DEVIN_VARIANT_SUFFIX = /-(?:none|minimal|low|medium|high|xhigh|max)(?:-(?:fast|priority))?$/u;
+const DEVIN_VARIANT_SUFFIX = /-(?:none|minimal|low|medium|high|xhigh|max)(?:-(?:fast|priority|lightning))?$/u;
 
 /** `claude-opus-5-5-high-fast` -> `claude-opus-5-5`; Devin reports a family's default variant as current. */
 function devinFamily(id: string): string {

@@ -25,7 +25,7 @@ function isRootUpdate(update) {
     const parent = asRecord(update._meta?.["cognition.ai/subagent_context"]).parentAgentId;
     return typeof parent !== "string" || parent === "root";
 }
-const DEVIN_VARIANT_SUFFIX = /-(?:none|minimal|low|medium|high|xhigh|max)(?:-(?:fast|priority))?$/u;
+const DEVIN_VARIANT_SUFFIX = /-(?:none|minimal|low|medium|high|xhigh|max)(?:-(?:fast|priority|lightning))?$/u;
 /** `claude-opus-5-5-high-fast` -> `claude-opus-5-5`; Devin reports a family's default variant as current. */
 function devinFamily(id) {
     return id.toLowerCase().replace(DEVIN_VARIANT_SUFFIX, "");

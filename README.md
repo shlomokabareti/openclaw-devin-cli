@@ -6,8 +6,12 @@ as a native OpenClaw agent runtime. A model ref like `devin-cli/claude-opus-5-5`
 runs the turn through `devin acp` with Devin's own login, models and sessions,
 never through an upstream provider API.
 
-Status: experimental / alpha, verified end-to-end on OpenClaw 2026.9.6 +
-devin-cli 3000.11.x (see [Testing](#testing)).
+Status: experimental / alpha, verified end-to-end on OpenClaw 2026.12.3 +
+Devin CLI 3000.16.x (see [Testing](#testing)).
+
+This repository is a fork of [spacedouut/openclaw-devin-cli](https://github.com/spacedouut/openclaw-devin-cli).
+The original plugin established the core ACP harness design; this fork carries
+that foundation forward for current OpenClaw and Devin CLI releases.
 
 ## How it works
 
@@ -292,10 +296,19 @@ queried once Devin is logged in.
 
 ## Caveats / open questions
 
-- **Auth required.** `devin` must be logged in (`devin auth login`); the
-  plugin publishes it as synthetic auth (`syntheticAuthRefs` +
-  `prepareSyntheticAuth`, probing `devin auth status`) so OpenClaw does not
-  ask for an API key for `devin-cli`.
+- **Auth required.** `devin` must be logged in (`devin auth login`) or
+  `WINDSURF_API_KEY` must be present for the ACP child. The plugin publishes
+  credential-file evidence as synthetic auth so OpenClaw does not ask for an
+  API key for `devin-cli`.
+- **Tool-policy limitation.** Devin currently loads user/project MCP
+  configuration beside the ACP-supplied servers and offers no supported way
+  for this plugin to isolate it. The harness therefore does not certify exact
+  OpenClaw tool-policy enforcement; explicitly restricted turns fail closed
+  until Devin exposes that boundary.
+- **Process isolation.** ACP agents are launched with
+  `--process-model in-process` so Devin's shared daemon cannot mix this
+  harness's config, lifecycle, or warm-session ownership with unrelated CLI
+  or Desktop clients.
 - **Workspace trust.** Devin CLI refuses to run in untrusted directories. If a
   run fails with "Refusing to run in an untrusted workspace", trust the dir
   interactively or set `skip_workspace_trust` in `devin`'s config.

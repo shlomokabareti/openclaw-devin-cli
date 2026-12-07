@@ -20,6 +20,7 @@ const catalog = [
       { model_uid: "claude-opus-5-5-high" },
       { model_uid: "claude-opus-5-5-max" },
       { model_uid: "claude-opus-5-5-max-fast" },
+      { model_uid: "claude-opus-5-5-low-lightning" },
     ],
   },
   {
@@ -64,7 +65,7 @@ test("maps thinking levels to variants", () => {
 test("fast mode prefers fast variants and falls back to normal tiers", () => {
   const opus = families["claude-opus-5-5"];
   assert.equal(resolveFamilyVariant(opus, "max", true), "claude-opus-5-5-max-fast");
-  assert.equal(resolveFamilyVariant(opus, "low", true), "claude-opus-5-5-low");
+  assert.equal(resolveFamilyVariant(opus, "low", true), "claude-opus-5-5-low-lightning");
   assert.equal(resolveFamilyVariant({ ...opus, fastLevels: undefined }, "low", true), "claude-opus-5-5-low");
 });
 

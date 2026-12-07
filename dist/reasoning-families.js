@@ -38,7 +38,7 @@ const SUFFIX_LEVEL = {
     xhigh: "xhigh",
     max: "max",
 };
-const VARIANT_SUFFIX = /^(none|minimal|low|medium|high|xhigh|max)(?:-(fast|priority))?$/;
+const VARIANT_SUFFIX = /^(none|minimal|low|medium|high|xhigh|max)(?:-(fast|priority|lightning))?$/;
 export function isReasoningLevel(value) {
     return typeof value === "string" && REASONING_LEVELS.includes(value);
 }
@@ -47,7 +47,7 @@ function familyKey(family) {
     return raw ? raw.toLowerCase().replace(/\./g, "-") : undefined;
 }
 /** Split Devin's catalog into reasoning families plus variants that don't fit
- * the `<family>-<effort>[-fast|-priority]` naming (listed individually). */
+ * the `<family>-<effort>[-fast|-priority|-lightning]` naming (listed individually). */
 export function deriveReasoningFamilies(families) {
     const derived = {};
     const standalone = [];

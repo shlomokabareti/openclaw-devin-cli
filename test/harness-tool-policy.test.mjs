@@ -13,13 +13,15 @@ const harness = (tools) =>
     resolveIsolatedModel: () => "swe-2",
   });
 
-test("harness certifies exact conversation tool policy", () => {
-  assert.equal(harness("openclaw").conversationToolPolicySupport, "exact");
+test("harness does not overclaim exact conversation tool policy", () => {
+  assert.equal(harness("openclaw").conversationToolPolicySupport, undefined);
 });
 
-test("restricted runs pass in openclaw tool mode", () => {
-  assert.doesNotThrow(() => assertToolPolicyEnforceable({ pluginHarnessToolPolicyRestricted: true }, "openclaw"));
-  assert.doesNotThrow(() => assertToolPolicyEnforceable({ disableTools: true }, "openclaw"));
+test("restricted runs fail closed in every tool mode", () => {
+  for (const mode of ["openclaw", "both", "devin"]) {
+    assert.throws(() => assertToolPolicyEnforceable({ pluginHarnessToolPolicyRestricted: true }, mode));
+    assert.throws(() => assertToolPolicyEnforceable({ disableTools: true }, mode));
+  }
 });
 
 test("unrestricted runs pass in every tool mode", () => {
@@ -28,8 +30,8 @@ test("unrestricted runs pass in every tool mode", () => {
   }
 });
 
-test("restricted runs fail closed when Devin keeps its own tools", async () => {
-  for (const mode of ["both", "devin"]) {
+test("preflight errors are harness-scoped", async () => {
+  for (const mode of ["openclaw", "both", "devin"]) {
     assert.throws(
       () => assertToolPolicyEnforceable({ pluginHarnessToolPolicyRestricted: true }, mode),
       (error) => error.name === "AgentHarnessPreflightError" && error.message.includes(`"${mode}"`),

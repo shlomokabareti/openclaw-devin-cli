@@ -21,15 +21,16 @@ export const HARNESS_ID = "devin-cli";
 const DEFAULT_KEEP_ALIVE_MS = 120_000;
 
 /**
- * Exact tool policy holds only in `openclaw` tool mode: Devin's built-in tools
- * are off and every tool comes from OpenClaw's own policy-filtered surface.
+ * Devin currently has no way to isolate user/project MCP configuration from an
+ * ACP-supplied session, so even `openclaw` tool mode cannot honestly certify
+ * exact OpenClaw tool policy. Fail restricted turns closed until Devin exposes
+ * that isolation boundary.
  */
 export function assertToolPolicyEnforceable(input: AgentHarnessAttemptParamsV2, toolSurface: DevinToolSurface): void {
-  if (toolSurface === "openclaw") return;
   if (!input.pluginHarnessToolPolicyRestricted && !input.disableTools) return;
   const message =
-    `Devin CLI keeps its own tools in tools: "${toolSurface}" mode and cannot enforce this chat's tool restrictions. ` +
-    `Set the devin-cli plugin's tools option to "openclaw" or update the tool settings.`;
+    `Devin CLI cannot enforce this chat's tool restrictions because its user/project MCP configuration remains active ` +
+    `in tools: "${toolSurface}" mode. Remove the tool restrictions or use a runtime with exact policy enforcement.`;
   throw new AgentHarnessPreflightError(message, { scope: "harness", userMessage: message });
 }
 
@@ -56,7 +57,6 @@ export function createDevinHarness(params: {
     autoSelection: { providerIds: [params.providerId] },
     authBootstrap: "harness",
     executionEnvironment: "host-only",
-    conversationToolPolicySupport: "exact",
     supports: ({ provider, requestedRuntime, modelProvider }) => {
       if (requestedRuntime !== HARNESS_ID && requestedRuntime !== "auto") {
         return { supported: false, reason: "Devin CLI runs only on its own runtime" };

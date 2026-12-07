@@ -20,6 +20,9 @@
   "contracts": {
     "usageProviders": ["devin-cli"]
   },
+  "providerUsageAuthEnvVars": {
+    "devin-cli": ["WINDSURF_API_KEY"]
+  },
   "providerCatalogEntry": "./dist/provider-discovery.js",
   "modelCatalog": {
     "providers": {

@@ -43,7 +43,7 @@ const SUFFIX_LEVEL: Record<string, ReasoningLevel> = {
   max: "max",
 };
 
-const VARIANT_SUFFIX = /^(none|minimal|low|medium|high|xhigh|max)(?:-(fast|priority))?$/;
+const VARIANT_SUFFIX = /^(none|minimal|low|medium|high|xhigh|max)(?:-(fast|priority|lightning))?$/;
 
 export type LevelMap = Partial<Record<ReasoningLevel, string>>;
 
@@ -97,7 +97,7 @@ function familyKey(family: DevinModelFamily): string | undefined {
 }
 
 /** Split Devin's catalog into reasoning families plus variants that don't fit
- * the `<family>-<effort>[-fast|-priority]` naming (listed individually). */
+ * the `<family>-<effort>[-fast|-priority|-lightning]` naming (listed individually). */
 export function deriveReasoningFamilies(families: DevinModelFamily[]): {
   families: ReasoningFamilies;
   standalone: DevinModelVariant[];
