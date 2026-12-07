@@ -144,6 +144,10 @@ modes; bridging those prompts into OpenClaw approval UX is remaining work.
 `autonomous` is deliberately not exposed because it requires Devin sandbox
 support that this harness does not yet configure.
 
+Setup verification is turn-free: the harness checks `devin auth status` and then
+verifies that the exact resolved Devin model variant appears in the account's
+machine-readable catalog. It never sends a prompt merely to prove setup.
+
 The harness also implements OpenClaw's native `loadModelCatalog` inventory. Those
 picker rows are owned by the `devin-cli` runtime and deliberately omit the provider
 registry's inert HTTP transport; configured reasoning families carry their offered

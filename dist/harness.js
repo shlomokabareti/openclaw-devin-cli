@@ -8,6 +8,7 @@ import { fetchDevinUsageForContext } from "./devin-quota.js";
 import { runDevinAttempt } from "./harness-attempt.js";
 import { runDevinIsolatedCompletion } from "./isolated-completion.js";
 import { loadDevinNativeModelCatalog } from "./native-catalog.js";
+import { verifyDevinSetup } from "./setup.js";
 import { DevinSessionBindings } from "./session-bindings.js";
 import { WarmDevinSessions } from "./warm-sessions.js";
 export const HARNESS_ID = "devin-cli";
@@ -56,6 +57,20 @@ export function createDevinHarness(params) {
             return { supported: true, priority: 100 };
         },
         loadModelCatalog: (input) => loadDevinNativeModelCatalog({ providerId: params.providerId, runtimeId: HARNESS_ID, input }),
+        verifySetup: async (input) => {
+            if (input.provider.toLowerCase() !== params.providerId) {
+                throw new Error(`Devin CLI cannot verify ${input.provider} setup`);
+            }
+            await verifyDevinSetup({
+                command: params.command(),
+                model: params.resolveModel({
+                    config: input.config,
+                    modelId: input.modelId,
+                }),
+                signal: input.signal,
+                assertCurrent: input.assertCurrent,
+            });
+        },
         runAttempt: (input) => {
             const toolSurface = params.resolveToolSurface(input);
             assertToolPolicyEnforceable(input, toolSurface);

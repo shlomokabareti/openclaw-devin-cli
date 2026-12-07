@@ -15,6 +15,7 @@ import { fetchDevinUsageForContext } from "./devin-quota.js";
 import { runDevinAttempt, type DevinAttemptDeps, type DevinToolSurface } from "./harness-attempt.js";
 import { runDevinIsolatedCompletion, type IsolatedCompletionParams } from "./isolated-completion.js";
 import { loadDevinNativeModelCatalog } from "./native-catalog.js";
+import { verifyDevinSetup } from "./setup.js";
 import { DevinSessionBindings } from "./session-bindings.js";
 import { WarmDevinSessions } from "./warm-sessions.js";
 
@@ -45,7 +46,10 @@ export function createDevinHarness(params: {
   providerId: string;
   stateDir: () => string;
   command: () => string;
-  resolveModel: DevinAttemptDeps["resolveModel"];
+  resolveModel: (
+    input: Pick<AgentHarnessAttemptParamsV2, "config" | "modelId"> &
+      Partial<Pick<AgentHarnessAttemptParamsV2, "thinkLevel" | "fastMode">>,
+  ) => string;
   resolveSessionMode: DevinAttemptDeps["resolveSessionMode"];
   resolveToolSurface: (input: Parameters<DevinAttemptDeps["resolveModel"]>[0]) => DevinToolSurface;
   resolveIsolatedModel: (input: IsolatedCompletionParams) => string;
@@ -85,6 +89,20 @@ export function createDevinHarness(params: {
     },
     loadModelCatalog: (input) =>
       loadDevinNativeModelCatalog({ providerId: params.providerId, runtimeId: HARNESS_ID, input }),
+    verifySetup: async (input) => {
+      if (input.provider.toLowerCase() !== params.providerId) {
+        throw new Error(`Devin CLI cannot verify ${input.provider} setup`);
+      }
+      await verifyDevinSetup({
+        command: params.command(),
+        model: params.resolveModel({
+          config: input.config,
+          modelId: input.modelId,
+        }),
+        signal: input.signal,
+        assertCurrent: input.assertCurrent,
+      });
+    },
     runAttempt: (input) => {
       const toolSurface = params.resolveToolSurface(input);
       assertToolPolicyEnforceable(input, toolSurface);
