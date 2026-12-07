@@ -14,6 +14,8 @@ import type { DevinSessionBindings } from "./session-bindings.js";
 const DEFAULT_COMPACTION_TIMEOUT_MS = 10 * 60_000;
 /** Devin's `/compact` ends its prompt turn first and compacts afterwards. */
 const DEFAULT_START_GRACE_MS = 10_000;
+/** Devin reports completion before the post-compaction usage update. */
+const COMPLETION_USAGE_GRACE_MS = 1_000;
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "canceled"]);
 
 export type DevinCompactionDeps = {
@@ -137,6 +139,9 @@ export async function compactDevinSession(
     const result = await acp.prompt(devinSessionId, instructions ? `/compact ${instructions}` : "/compact");
     await waitUntil(() => status !== undefined, deps.startGraceMs ?? DEFAULT_START_GRACE_MS);
     await waitUntil(() => status === undefined || TERMINAL_STATUSES.has(status));
+    if (status === "completed" && tokensAfter === undefined) {
+      await waitUntil(() => tokensAfter !== undefined, COMPLETION_USAGE_GRACE_MS);
+    }
     if (params.abortSignal?.aborted) return failed("Compaction was aborted.", "aborted");
     if (timedOut) return failed("Devin compaction timed out.", "timeout");
     if (exited && status !== "completed") return failed("devin acp exited during compaction.", "devin_exited");
