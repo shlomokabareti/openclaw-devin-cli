@@ -65,7 +65,7 @@ export function createDevinHarness(params) {
                 warm,
                 generationSignal: generation.signal,
                 resolveModel: params.resolveModel,
-                resolvePermissionMode: params.resolvePermissionMode,
+                resolveSessionMode: params.resolveSessionMode,
                 logger: params.logger,
             });
         },

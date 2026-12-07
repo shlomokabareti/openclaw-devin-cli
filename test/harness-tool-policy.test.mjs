@@ -8,7 +8,7 @@ const harness = (tools) =>
     stateDir: () => "/tmp",
     command: () => "devin",
     resolveModel: () => "swe-2",
-    resolvePermissionMode: () => "smart",
+    resolveSessionMode: () => "smart",
     resolveToolSurface: () => tools,
     resolveIsolatedModel: () => "swe-2",
   });

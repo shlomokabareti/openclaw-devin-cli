@@ -11,7 +11,7 @@
  */
 import { execFile } from "node:child_process";
 import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-runtime";
-import { deriveReasoningFamilies, mergeConfiguredFamilies, parseDevinCatalog, rememberDevinCatalog, } from "./reasoning-families.js";
+import { deriveReasoningFamilies, mergeConfiguredFamilies, devinCatalogCacheFingerprint, parseDevinCatalog, rememberDevinCatalog, } from "./reasoning-families.js";
 import { readDevinCredentialsSync } from "./devin-quota.js";
 const BACKEND_ID = "devin-cli";
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -99,16 +99,19 @@ function modelsFromCatalog(config, catalog) {
     return models;
 }
 export async function listDevinModels(ctx) {
+    const env = ctx.env ?? process.env;
+    const command = devinCommand(ctx);
+    const fingerprint = devinCatalogCacheFingerprint(command, env);
     const output = await new Promise((resolve, reject) => {
-        execFile(devinCommand(ctx), ["models", "list", "--format", "json"], {
+        execFile(command, ["models", "list", "--format", "json"], {
             timeout: 20_000,
             maxBuffer: 8 * 1024 * 1024,
-            env: { ...(ctx.env ?? process.env), CI: "1", NO_COLOR: "1" },
+            env: { ...env, CI: "1", NO_COLOR: "1" },
             signal: ctx.signal,
         }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
     });
     const catalog = parseDevinCatalog(output);
-    rememberDevinCatalog(catalog);
+    rememberDevinCatalog(catalog, fingerprint, env);
     return modelsFromCatalog(ctx.config, catalog);
 }
 /** Shared catalog hook body: live `devin models list`, static seed fallback. */

@@ -14,6 +14,7 @@ import { resolvePluginConfigObject } from "openclaw/plugin-sdk/plugin-config-run
 import {
   deriveReasoningFamilies,
   mergeConfiguredFamilies,
+  devinCatalogCacheFingerprint,
   parseDevinCatalog,
   rememberDevinCatalog,
   type DevinModelFamily,
@@ -151,21 +152,24 @@ function modelsFromCatalog(config: unknown, catalog: DevinModelFamily[]): Catalo
 }
 
 export async function listDevinModels(ctx: ProviderCatalogContext): Promise<CatalogModel[]> {
+  const env = ctx.env ?? process.env;
+  const command = devinCommand(ctx);
+  const fingerprint = devinCatalogCacheFingerprint(command, env);
   const output = await new Promise<string>((resolve, reject) => {
     execFile(
-      devinCommand(ctx),
+      command,
       ["models", "list", "--format", "json"],
       {
         timeout: 20_000,
         maxBuffer: 8 * 1024 * 1024,
-        env: { ...(ctx.env ?? process.env), CI: "1", NO_COLOR: "1" },
+        env: { ...env, CI: "1", NO_COLOR: "1" },
         signal: ctx.signal,
       },
       (error, stdout) => (error ? reject(error) : resolve(stdout)),
     );
   });
   const catalog = parseDevinCatalog(output);
-  rememberDevinCatalog(catalog);
+  rememberDevinCatalog(catalog, fingerprint, env);
   return modelsFromCatalog(ctx.config, catalog);
 }
 

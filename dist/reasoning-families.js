@@ -7,9 +7,11 @@
  * variant suffixes) and/or the plugin's `reasoningFamilies` config.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
+import { readDevinCredentialsSync } from "./devin-quota.js";
 export const REASONING_LEVELS = [
     "off",
     "minimal",
@@ -170,13 +172,112 @@ export function resolveFamilyVariant(family, level, fast = false) {
     };
     return (fast ? family.fastLevels?.[requested] : undefined) ?? pick(family.levels) ?? family.base;
 }
-const CACHE_PATH = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "openclaw-devin-cli", "models.json");
-let memoryCatalog;
-export function rememberDevinCatalog(families) {
-    memoryCatalog = families;
+function cachePath(env) {
+    return join(env.XDG_CACHE_HOME?.trim() || join(homedir(), ".cache"), "openclaw-devin-cli", "models.json");
+}
+function hash(value) {
+    return createHash("sha256").update(value).digest("hex").slice(0, 24);
+}
+function stableJson(value) {
+    if (value === undefined)
+        return undefined;
+    if (Array.isArray(value))
+        return `[${value.map((item) => stableJson(item) ?? "null").join(",")}]`;
+    if (value && typeof value === "object") {
+        return `{${Object.keys(value)
+            .sort()
+            .map((key) => `${JSON.stringify(key)}:${stableJson(value[key]) ?? "null"}`)
+            .join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "null";
+}
+function devinConfigFingerprint(env) {
+    const file = join(env.XDG_CONFIG_HOME?.trim() || join(env.HOME?.trim() || homedir(), ".config"), "devin", "config.json");
     try {
-        mkdirSync(dirname(CACHE_PATH), { recursive: true });
-        writeFileSync(CACHE_PATH, JSON.stringify({ families }));
+        const parsed = JSON.parse(readFileSync(file, "utf8"));
+        // Organization selection can change account-visible models. Hashing the
+        // whole `devin` object keeps the cache correct without writing org ids.
+        const stable = stableJson(parsed.devin);
+        return stable ? hash(stable) : "absent";
+    }
+    catch {
+        return "absent";
+    }
+}
+function resolveExecutable(command, env) {
+    if (command.includes("/") || isAbsolute(command))
+        return command;
+    for (const dir of (env.PATH ?? "").split(delimiter)) {
+        if (!dir)
+            continue;
+        const candidate = join(dir, command);
+        try {
+            accessSync(candidate, constants.X_OK);
+            return candidate;
+        }
+        catch {
+            // keep searching PATH
+        }
+    }
+    return undefined;
+}
+function executableIdentity(command, env) {
+    const resolved = resolveExecutable(command, env);
+    if (!resolved)
+        return `unresolved:${command}`;
+    try {
+        const stat = statSync(resolved);
+        return `${resolved}:${stat.size}:${Math.floor(stat.mtimeMs)}`;
+    }
+    catch {
+        return `unresolved:${command}`;
+    }
+}
+const versionByExecutable = new Map();
+function devinCliVersion(command, env) {
+    const identity = executableIdentity(command, env);
+    const cached = versionByExecutable.get(identity);
+    if (cached)
+        return cached;
+    let version = "unknown";
+    try {
+        const output = execFileSync(command, ["--version"], {
+            timeout: 5_000,
+            env: { ...env, CI: "1", NO_COLOR: "1" },
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        version = output.split(/\r?\n/, 1)[0] || "unknown";
+    }
+    catch {
+        // Keep the executable identity in the cache fingerprint as a fallback signal.
+    }
+    versionByExecutable.set(identity, version);
+    return version;
+}
+/** Fingerprint every input that can change the raw Devin model catalog. Plugin
+ * family config is deliberately excluded because it is applied after the raw
+ * catalog is loaded. Credentials are hashed; secrets are never written. */
+export function devinCatalogCacheFingerprint(command, env = process.env) {
+    const envKey = env.WINDSURF_API_KEY?.trim();
+    const credentials = readDevinCredentialsSync(env);
+    const apiKey = envKey || credentials?.apiKey;
+    return hash(JSON.stringify({
+        command,
+        executable: executableIdentity(command, env),
+        version: devinCliVersion(command, env),
+        account: apiKey ? hash(apiKey) : "anonymous",
+        apiServerUrl: credentials?.apiServerUrl ?? "default",
+        devinConfig: devinConfigFingerprint(env),
+    }));
+}
+let memoryCatalog;
+export function rememberDevinCatalog(families, fingerprint, env = process.env) {
+    memoryCatalog = { fingerprint, families };
+    try {
+        const file = cachePath(env);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, JSON.stringify({ fingerprint, families }));
     }
     catch {
         // cache is best-effort
@@ -186,14 +287,18 @@ export function parseDevinCatalog(output) {
     const parsed = JSON.parse(output);
     return parsed.families ?? [];
 }
-/** Synchronous catalog lookup for per-run hooks: memory, disk cache, then a
- * one-off `devin models list`. */
-export function loadDevinCatalogSync(command) {
-    if (memoryCatalog)
-        return memoryCatalog;
+/** Synchronous catalog lookup for per-run hooks: memory, fingerprint-matched
+ * disk cache, then a one-off `devin models list`. */
+export function loadDevinCatalogSync(command, env = process.env) {
+    const fingerprint = devinCatalogCacheFingerprint(command, env);
+    if (memoryCatalog?.fingerprint === fingerprint)
+        return memoryCatalog.families;
     try {
-        memoryCatalog = parseDevinCatalog(readFileSync(CACHE_PATH, "utf8"));
-        return memoryCatalog;
+        const cached = JSON.parse(readFileSync(cachePath(env), "utf8"));
+        if (cached.fingerprint === fingerprint && Array.isArray(cached.families)) {
+            memoryCatalog = { fingerprint, families: cached.families };
+            return memoryCatalog.families;
+        }
     }
     catch {
         // fall through to a live lookup
@@ -202,16 +307,16 @@ export function loadDevinCatalogSync(command) {
         const output = execFileSync(command, ["models", "list", "--format", "json"], {
             timeout: 20_000,
             maxBuffer: 8 * 1024 * 1024,
-            env: { ...process.env, CI: "1", NO_COLOR: "1" },
+            env: { ...env, CI: "1", NO_COLOR: "1" },
             encoding: "utf8",
             stdio: ["ignore", "pipe", "ignore"],
         });
         const families = parseDevinCatalog(output);
-        rememberDevinCatalog(families);
+        rememberDevinCatalog(families, fingerprint, env);
         return families;
     }
     catch {
-        memoryCatalog = [];
-        return memoryCatalog;
+        memoryCatalog = { fingerprint, families: [] };
+        return memoryCatalog.families;
     }
 }

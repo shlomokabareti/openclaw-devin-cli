@@ -144,6 +144,13 @@ modes; bridging those prompts into OpenClaw approval UX is remaining work.
 `autonomous` is deliberately not exposed because it requires Devin sandbox
 support that this harness does not yet configure.
 
+The model catalog cache is fingerprinted by the resolved Devin executable/version,
+credential identity, API server, and Devin organization config. Fingerprints contain
+hashes only; API keys and organization ids are never written to the cache. Changing
+accounts, organizations, or the Devin CLI binary therefore invalidates stale model
+metadata automatically. Plugin `reasoningFamilies` configuration is applied after
+loading the raw catalog and does not need cache invalidation.
+
 After a turn finishes, its `devin acp` process stays up for `keepAliveSeconds`
 (default 120). If the next turn in that session has the same workspace, tools
 and MCP servers, it reuses the process and skips startup and `session/load`,
