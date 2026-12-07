@@ -93,13 +93,13 @@ deletion drops the binding so the next turn starts a fresh Devin session.
 ## Install
 
 Requires `devin` on `PATH` (`devin auth login` for actual model calls) and
-OpenClaw >= 2026.9.0.
+OpenClaw >= 2026.12.3.
 
 ```bash
 # from source
 openclaw plugins install /path/to/openclaw-devin-cli
 # or, once pushed:
-openclaw plugins install git:github.com/spacedouut/openclaw-devin-cli
+openclaw plugins install git:github.com/shlomokabareti/openclaw-devin-cli
 
 # if the install left it disabled, enable it explicitly:
 openclaw plugins enable devin-cli --accept-capabilities

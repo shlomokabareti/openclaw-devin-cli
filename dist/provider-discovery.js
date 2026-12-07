@@ -141,7 +141,7 @@ export function resolveDevinCliSyntheticAuth({ provider, env = process.env, }) {
 const devinCliProviderDiscovery = {
     id: BACKEND_ID,
     label: "Devin CLI",
-    docsPath: "https://github.com/spacedouut/openclaw-devin-cli",
+    docsPath: "https://github.com/shlomokabareti/openclaw-devin-cli",
     auth: [],
     resolveSyntheticAuth: resolveDevinCliSyntheticAuth,
     staticCatalog: {
